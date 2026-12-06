@@ -1,15 +1,18 @@
-# Продакшен-развёртывание на одной ВМ: приложение + PostgreSQL + Caddy (TLS).
+# Продакшен: приложение + PostgreSQL.
+#
+# TLS и reverse proxy — ваш уже поднятый Caddy. Приложение подключено к внешней
+# сети edge и доступно ему как zabota-app:3000; наружу порты не публикуются.
 #
 # Запуск:
-#   cp .env.production.example .env
-#   # заполнить секреты и домен, затем:
+#   cp .env.production.example .env   # заполнить секреты и APP_URL
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
-# Переменные POSTGRES_* и DOMAIN читаются из .env для подстановки в compose.
+# Переменные POSTGRES_* читаются из .env для подстановки в compose.
 
 services:
-  db:
+  postgres:
     image: postgres:16-alpine
+    container_name: zabota-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-zabota}
@@ -20,22 +23,26 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zabota} -d ${POSTGRES_DB:-zabota}"]
       interval: 5s
-      timeout: 3s
-      retries: 20
-    networks: [internal]
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - backend
 
   app:
     build:
       context: .
       dockerfile: Dockerfile
+    container_name: zabota-app
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - .env
     environment:
       NODE_ENV: production
-      # Внутри сети БД доступна по имени сервиса; значение из .env перекрываем.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-zabota}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-zabota}?schema=public
+      # Внутри сети backend БД доступна по имени сервиса; значение из .env перекрываем.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-zabota}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zabota}?schema=public
     depends_on:
-      db:
+      postgres:
         condition: service_healthy
     expose:
       - "3000"
@@ -45,28 +52,15 @@ services:
       timeout: 5s
       retries: 10
       start_period: 40s
-    networks: [internal]
-
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN:?задайте DOMAIN в .env}
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - zabota-caddy-data:/data
-      - zabota-caddy-config:/config
-    depends_on:
-      - app
-    networks: [internal]
+    networks:
+      - edge
+      - backend
 
 volumes:
   zabota-db-data:
-  zabota-caddy-data:
-  zabota-caddy-config:
 
 networks:
-  internal:
+  edge:
+    external: true
+  backend:
+    driver: bridge

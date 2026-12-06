@@ -179,11 +179,11 @@ RUN_DB_TESTS=1 npx vitest run src/server/llm/service.integration.test.ts
 RUN_DB_TESTS=1 npx vitest run src/server/leader/service.integration.test.ts
 ```
 
-## Деплой на ВМ (Docker + Caddy)
+## Деплой на ВМ (Docker + внешний Caddy)
 
-Продакшен-развёртывание — [`docker-compose.prod.yml`](docker-compose.prod.yml): приложение, PostgreSQL и Caddy с автоматическим HTTPS.
+Продакшен-развёртывание — [`docker-compose.prod.yml`](docker-compose.prod.yml): приложение и PostgreSQL. TLS и reverse proxy обеспечивает уже поднятый Caddy: приложение подключено к внешней сети `edge` и доступно ему как `zabota-app:3000`, наружу порты не публикуются.
 
-### 1. Подготовка ВМ (Ubuntu)
+### 1. Подготовка
 
 ```bash
 sudo apt-get update && sudo apt-get install -y ca-certificates curl
@@ -191,13 +191,17 @@ curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker "$USER"   # затем перелогиниться
 ```
 
-A-запись домена должна указывать на IP ВМ, порты 80 и 443 открыты.
+Внешняя сеть `edge` для Caddy (если ещё не создана):
+
+```bash
+docker network create edge
+```
 
 ### 2. Конфигурация
 
 ```bash
 cp .env.production.example .env
-# заполнить DOMAIN, APP_URL, POSTGRES_PASSWORD, SMTP_* и секреты:
+# заполнить APP_URL, POSTGRES_PASSWORD, SMTP_* и секреты:
 openssl rand -base64 32   # SESSION_SECRET
 openssl rand -base64 24   # CONSENT_IP_PEPPER
 openssl rand -base64 32   # IDENTITY_ENCRYPTION_KEY (ровно 32 байта)
@@ -213,26 +217,38 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 При старте контейнер `app` применяет миграции (`prisma migrate deploy`) и, если `RUN_SEED=1`, наполняет справочники (вопросы, интерпретации, практики, наборы псевдонимов) — идемпотентно.
 
-```bash
-docker compose -f docker-compose.prod.yml ps
-curl -s https://$DOMAIN/api/health
+### 4. Проксирование в вашем Caddy
+
+Приложение в сети `edge` доступно как `zabota-app:3000`. Добавьте в свой Caddyfile блок (см. [`deploy/Caddyfile`](deploy/Caddyfile)):
+
+```
+zabota.example.ru {
+    encode gzip zstd
+    reverse_proxy zabota-app:3000
+}
 ```
 
-### 4. Обновление версии
+и перезагрузите Caddy (`docker exec <caddy> caddy reload --config /etc/caddy/Caddyfile`). Проверка:
+
+```bash
+curl -s https://zabota.example.ru/api/health
+```
+
+### 5. Обновление версии
 
 ```bash
 git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-### 5. Резервные копии
+### 6. Резервные копии
 
 ```bash
-docker compose -f docker-compose.prod.yml exec -T db \
+docker compose -f docker-compose.prod.yml exec -T postgres \
   pg_dump -U zabota zabota | gzip > backup-$(date +%F).sql.gz
 ```
 
-Данные БД хранятся в томе `zabota-db-data`, сертификаты Caddy — в `zabota-caddy-data`.
+Данные БД хранятся в томе `zabota-db-data`; сертификаты — в вашем Caddy.
 
 ### За рамками MVP-деплоя
 

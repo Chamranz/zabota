@@ -236,7 +236,7 @@ npm run dev
 ## 9. Деплой на ВМ (сделано)
 
 - [`Dockerfile`](../Dockerfile) — multi-stage (deps → builder с `prisma generate` → runner), рантайм `next start`; [`/.dockerignore`](../.dockerignore).
-- [`docker-compose.prod.yml`](../docker-compose.prod.yml) — приложение + PostgreSQL + Caddy (авто-HTTPS); [`deploy/Caddyfile`](../deploy/Caddyfile), [`deploy/app-entrypoint.sh`](../deploy/app-entrypoint.sh) (миграции + seed по `RUN_SEED`).
+- [`docker-compose.prod.yml`](../docker-compose.prod.yml) — приложение + PostgreSQL; TLS обеспечивает внешний Caddy (сеть `edge`, `zabota-app:3000`); [`deploy/Caddyfile`](../deploy/Caddyfile) — фрагмент для него, [`deploy/app-entrypoint.sh`](../deploy/app-entrypoint.sh) (миграции + seed по `RUN_SEED`).
 - [`.env.production.example`](../.env.production.example) — шаблон продакшен-окружения.
 - Реальный SMTP-отправитель в [`src/server/auth/email.ts`](../src/server/auth/email.ts) (nodemailer, Яндекс 360); в production без `SMTP_HOST` — явная ошибка.
 - [`next.config.ts`](../next.config.ts) — `serverExternalPackages: ["nodemailer"]`.

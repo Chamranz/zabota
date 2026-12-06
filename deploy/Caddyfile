@@ -1,6 +1,10 @@
-# Caddy сам получает и продлевает сертификаты Let's Encrypt.
-# Домен берётся из переменной DOMAIN (см. docker-compose.prod.yml).
-{$DOMAIN} {
+# Фрагмент для вашего уже поднятого Caddy (сеть edge).
+# Приложение доступно как zabota-app:3000.
+#
+# Добавьте этот блок в свой Caddyfile и перезагрузите Caddy:
+#   docker exec <caddy> caddy reload --config /etc/caddy/Caddyfile
+
+zabota.example.ru {
 	encode gzip zstd
-	reverse_proxy app:3000
+	reverse_proxy zabota-app:3000
 }
