@@ -1,5 +1,8 @@
 generator client {
   provider = "prisma-client-js"
+  // native — для локальной разработки; debian-openssl-3.0.x — для образа на
+  // node:bookworm-slim (openssl 3), иначе Prisma в контейнере не находит движок.
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {

@@ -131,9 +131,14 @@ export default async function ProfilePage() {
             </dl>
 
             {team.role === "LEADER" ? (
-              <Link href="/team" className="text-base underline">
-                Управлять командой
-              </Link>
+              <div className="flex flex-col gap-2">
+                <Link href="/leader" className="text-base underline">
+                  Кабинет руководителя
+                </Link>
+                <Link href="/team" className="text-base underline">
+                  Управлять командой
+                </Link>
+              </div>
             ) : null}
           </div>
         ) : (

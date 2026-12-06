@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.github
+.env
+.env.*
+*.log
+coverage
+plans
+refer
+instructions
+README.md

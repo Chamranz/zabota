@@ -1,6 +1,6 @@
 # Передача задачи: состояние и следующие шаги
 
-Обновлено: 2026-11-30. Стек: Next.js 15 App Router + TypeScript + Prisma + PostgreSQL (Docker, порт 5433).
+Обновлено: 2026-12-06. Стек: Next.js 15 App Router + TypeScript + Prisma + PostgreSQL (Docker, порт 5433).
 
 ## 1. Что уже сделано (задачи 1–10)
 
@@ -18,7 +18,7 @@
 | Опросы, циклы, автосохранение | [`src/core/survey/`](../src/core/survey/), [`src/db/survey/`](../src/db/survey/), [`src/server/survey/`](../src/server/survey/), [`src/app/(employee)/survey/`](../src/app/%28employee%29/survey/), [`src/components/survey/`](../src/components/survey/) | готово, 21 unit + 3 интеграционных теста |
 | Личный результат | [`src/core/result/`](../src/core/result/), [`src/content/help.ts`](../src/content/help.ts), [`src/db/result/`](../src/db/result/), [`src/server/result/`](../src/server/result/), [`src/app/(employee)/result/`](../src/app/%28employee%29/result/) | готово, 15 unit + 4 интеграционных теста |
 
-Проверки: `typecheck`, `lint`, `test` (138 unit-тестов, 18 интеграционных на БД под `RUN_DB_TESTS=1`), `build` — зелёные. Healthcheck отвечает `{"status":"ok"}`.
+Проверки: `typecheck`, `lint`, `test` (159 unit-тестов, 23 интеграционных на БД под `RUN_DB_TESTS=1`), `build` — зелёные. Healthcheck отвечает `{"status":"ok"}`.
 
 ## 2. Запуск
 
@@ -200,19 +200,65 @@ npm run dev
 - Unit: схема, разбор markdown, пост-фильтр (диагнозы, лекарства, обещания, поиск автора, санкции), фолбэк, порядок практик, отсутствие ПДн в запросе; статические тесты приватности репозиториев.
 - Интеграционные: запись 2–3 рекомендаций, фолбэк при сбое и невалидном JSON, пост-фильтр запрещённого текста, оценка только своей рекомендации, 3 шага при 4+ и 0 при меньшем числе, журнал без идентификаторов и очистка по TTL.
 
-## 8. Дальше по плану (кратко)
+## 8. Задача 13 — сделано (кабинет руководителя)
+
+**Требования:** ФТ-07, ФТ-14, ФТ-17, ФТ-18, ФТ-19; истории Р-2, Р-4, Р-5, частично Р-3.
+
+### Что реализовано
+- [`src/db/leader/repository.ts`](../src/db/leader/repository.ts) — чтение кабинета: активный/последний цикл, участники с баллами под псевдонимами (`Submission → Alias`, без `Membership → User`), `LeaderRating` по `LEADER`, шаг с командой цикла, запись `doneAt` и `feedback`. Значения ответов не читаются — только направления для взвешивания. Тест приватности [`repository.test.ts`](../src/db/leader/repository.test.ts).
+- [`src/core/leader/`](../src/core/leader/) — чистый домен: [`buildLeaderDashboardView`](../src/core/leader/view.ts) (светофор через [`aggregateTeam`](../src/core/scoring/scoring.ts:145), alias-цвета, средняя оценка, шаги, своё состояние), `buildLeaderRatingView` (только среднее при 4+), `buildLeaderOwnStateView`. Тексты — [`src/content/leader.ts`](../src/content/leader.ts).
+- [`src/server/leader/service.ts`](../src/server/leader/service.ts) — `getLeaderDashboard(userId)` с проверкой `view:team_traffic`, выбором цикла, сборкой DTO и ленивой [`ensureLeaderStepsForCycle`](../src/server/llm/leader-steps.ts:61); `toggleLeaderStepDone`, `setLeaderStepFeedback` с проверкой владельца шага.
+- [`src/server/leader/actions.ts`](../src/server/leader/actions.ts) — Server Actions `toggleLeaderStepDoneAction` и `setLeaderStepFeedbackAction` с zod.
+- [`src/app/leader/page.tsx`](../src/app/leader/page.tsx) — экраны 7–9: светофор, alias-цвета при 4+, слабое направление, число ответивших, средняя оценка, три шага с отметками, своё состояние; mobile-first 375px, статус словом.
+- Навигация из [`/team`](../src/app/team/page.tsx) и [`/profile`](../src/app/profile/page.tsx); не-руководитель редиректится из `/leader`.
+
+### Принятые решения
+- Один маршрут `/leader` с секциями экранов 7–9.
+- Цвет команды и alias-цвета — из баллов участников через `aggregateTeam`; `LeaderRating` (направление `LEADER`) — только для средней оценки руководителя.
+- Отметки шагов идемпотентны: «сделал» переключается, «полезно / не очень» меняется и снимается.
+- Своё состояние — секция с кратким цветом и ссылкой на `/result`, без блока «Я и руководитель».
+- Ленивая до-генерация шагов при открытии кабинета, если ответивших 4+ и шагов нет.
+
+### Критерии приёмки
+- [x] Руководитель видит цвет команды, слабое направление и число ответивших.
+- [x] Alias-цвета показываются только при 4+, иначе «недостаточно ответов».
+- [x] Результат руководителя не входит в цвет команды и число ответивших.
+- [x] Средняя оценка руководителя показывается только средним при 4+, без разбивки.
+- [x] Три шага видны, отметки «сделал» и «полезно/нет» сохраняются.
+- [x] Своё состояние без блока «Я и руководитель».
+- [x] В DTO и логах нет `userId`, `email`, псевдонимов-связок и ответов.
+- [x] Unit (159) и интеграционные (23) тесты зелёные, ПДн в логах нет.
+
+### Проверено
+- Unit: порог 3→нет цветов/4→цвета, исключение `isLeaderSelf`, `weakestDirection`, рейтинг только средним, своё состояние без `LEADER`; статический тест приватности репозитория.
+- Интеграционные: при 4 — светофор, alias-цвета и средняя оценка; при 3 — `INSUFFICIENT_DATA` без шагов; руководитель не входит в агрегат; сохранение `doneAt` и `feedback`; отказ на чужой шаг; нет ПДн в DTO и сотрудник не получает кабинет.
+
+## 9. Деплой на ВМ (сделано)
+
+- [`Dockerfile`](../Dockerfile) — multi-stage (deps → builder с `prisma generate` → runner), рантайм `next start`; [`/.dockerignore`](../.dockerignore).
+- [`docker-compose.prod.yml`](../docker-compose.prod.yml) — приложение + PostgreSQL + Caddy (авто-HTTPS); [`deploy/Caddyfile`](../deploy/Caddyfile), [`deploy/app-entrypoint.sh`](../deploy/app-entrypoint.sh) (миграции + seed по `RUN_SEED`).
+- [`.env.production.example`](../.env.production.example) — шаблон продакшен-окружения.
+- Реальный SMTP-отправитель в [`src/server/auth/email.ts`](../src/server/auth/email.ts) (nodemailer, Яндекс 360); в production без `SMTP_HOST` — явная ошибка.
+- [`next.config.ts`](../next.config.ts) — `serverExternalPackages: ["nodemailer"]`.
+- Раздел «Деплой на ВМ» в [`README.md`](../README.md).
+
+Проверено: `typecheck`, `lint`, `test`, сборка образа и smoke `/api/health` под docker compose.
+
+За рамками (задача 17): worker/cron, бэкапы по расписанию, мониторинг.
+
+## 10. Дальше по плану (кратко)
 
 | № | Задача | Ключевые ФТ |
 |---|---|---|
 | 12 | LLM: библиотека практик, провайдер, промпт, zod-схема, фолбэк, журнал 30 дней — сделано | ФТ-13, ФТ-14 |
-| 13 | Кабинет руководителя: светофор, alias-цвета при 4+, шаги, средняя оценка, своё состояние | ФТ-07, ФТ-14, ФТ-17, ФТ-18, ФТ-19 |
+| 13 | Кабинет руководителя: светофор, alias-цвета при 4+, шаги, средняя оценка, своё состояние — сделано | ФТ-07, ФТ-14, ФТ-17, ФТ-18, ФТ-19 |
 | 14 | Сигнал «нужна помощь»: псевдоним или имя, уведомление, сценарий разговора | ФТ-20, Р-6 |
 | 15 | Уведомления: Email + Telegram, напоминание через 2 дня, настройки | ФТ-21, С-8 |
 | 16 | Безопасность и 152-ФЗ: ротация ключей, аудит без ПДн, rate limit, e2e-тесты утечек | НФТ |
 | 17 | Деплой в РФ: TLS, worker, cron, бэкапы, мониторинг | — |
 | 18 | Пилот: метрики 70%+, медиана 5 мин, «полезно» 60%+, интервью | — |
 
-## 9. Технический долг
+## 11. Технический долг
 
 - Шрифты Manrope и Golos Text пока с system fallback — нужен self-hosted `next/font/local`.
 - SMTP-канал: `ConsoleEmailSender` выводит код в лог; реальная отправка — в задаче 15.
@@ -233,10 +279,12 @@ npm run dev
 - Реальный LLM-провайдер настроен локально через `.env` (aitunnel, `LLM_PROVIDER="qwen"`, модель deepseek), проверен живым запросом; в тестах принудительно `FakeProvider` (`vitest.config.ts`). До пилота проверить договор «без обучения на данных».
 - Reasoning-модели: `LLM_REASONING_EFFORT="none"` и `LLM_MAX_TOKENS`, иначе «размышления» съедают лимит и `content` приходит пустым. Провайдер делает до 3 попыток при пустом ответе/сетевом сбое; таймаут — `LLM_TIMEOUT_MS`.
 - SMTP-креды (Yandex 360) прописаны в `.env` для задачи 15; текущий `ConsoleEmailSender` их не использует.
-- UI шагов руководителя и отметка «сделал» — задача 13; worker/cron и TTL-очистка журнала по расписанию — задача 17 (сейчас очистка оппортунистическая).
+- worker/cron и TTL-очистка журнала по расписанию — задача 17 (сейчас очистка оппортунистическая).
+- Ленивая до-генерация шагов руководителя выполняется при открытии `/leader`; перенос в фон — задача 17.
+- Уведомление о смене цвета команды (Р-3) и сигнал «нужна помощь» — задачи 15 и 14.
 - Тесты требуют Node 20+ (vite 7): на Node 18 конфиг Vitest не загружается.
 
-## 10. Правила, которые нельзя нарушать
+## 12. Правила, которые нельзя нарушать
 
 1. Руководитель никогда не получает join `Membership → User`; только alias-проекции.
 2. Агрегаты только при 4+ ответивших, иначе `INSUFFICIENT_DATA`.

@@ -77,6 +77,13 @@ export default async function TeamPage() {
         </p>
       </header>
 
+      <Link
+        href="/leader"
+        className="inline-flex min-h-11 w-fit items-center justify-center rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
+      >
+        Кабинет руководителя
+      </Link>
+
       <section className={`rounded-lg p-5 ${readinessTone}`}>
         <h2 className="text-lg">Готовность к опросу</h2>
         <p className="mt-2 text-base">

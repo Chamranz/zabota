@@ -1,4 +1,5 @@
-import { getEnv } from "../env";
+import nodemailer, { type Transporter } from "nodemailer";
+import { getEnv, isProduction } from "../env";
 
 export interface EmailMessage {
   to: string;
@@ -30,16 +31,73 @@ class ConsoleEmailSender implements EmailSender {
   }
 }
 
+interface SmtpConfig {
+  host: string;
+  port: number;
+  secure: boolean;
+  user?: string;
+  password?: string;
+  from: string;
+}
+
+/** Реальная отправка через SMTP (Яндекс 360 и любой совместимый сервер). */
+class SmtpEmailSender implements EmailSender {
+  private readonly transporter: Transporter;
+  private readonly from: string;
+
+  constructor(config: SmtpConfig) {
+    this.transporter = nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      auth: config.user ? { user: config.user, pass: config.password } : undefined,
+    });
+    this.from = config.from;
+  }
+
+  async send(message: EmailMessage): Promise<void> {
+    await this.transporter.sendMail({
+      from: this.from,
+      to: message.to,
+      subject: message.subject,
+      text: message.text,
+    });
+  }
+}
+
 let sender: EmailSender | null = null;
 
+/**
+ * Отправитель почты из окружения.
+ *
+ * - при заданном SMTP_HOST — реальная отправка через SMTP;
+ * - в production без SMTP — явная ошибка: без почты не доставляются коды входа;
+ * - в dev — вывод в консоль сервера.
+ */
 export function getEmailSender(): EmailSender {
-  if (!sender) {
-    const env = getEnv();
-    if (env.SMTP_HOST) {
-      // TODO(уведомления): SMTP-канал. Пока dev-вывод, чтобы не терять письма молча.
-      console.warn("[email] SMTP настроен, но канал ещё не реализован — письмо в консоль");
-    }
-    sender = new ConsoleEmailSender();
+  if (sender) return sender;
+
+  const env = getEnv();
+
+  if (env.SMTP_HOST) {
+    const port = env.SMTP_PORT ?? 465;
+    sender = new SmtpEmailSender({
+      host: env.SMTP_HOST,
+      port,
+      secure: env.SMTP_SECURE ?? port === 465,
+      user: env.SMTP_USER,
+      password: env.SMTP_PASSWORD,
+      from: env.MAIL_FROM ?? "Забота <no-reply@localhost>",
+    });
+    return sender;
   }
+
+  if (isProduction()) {
+    throw new Error(
+      "SMTP_HOST обязателен в production: без настроенной почты коды входа не доставляются",
+    );
+  }
+
+  sender = new ConsoleEmailSender();
   return sender;
 }

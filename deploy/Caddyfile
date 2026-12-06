@@ -1,0 +1,6 @@
+# Caddy сам получает и продлевает сертификаты Let's Encrypt.
+# Домен берётся из переменной DOMAIN (см. docker-compose.prod.yml).
+{$DOMAIN} {
+	encode gzip zstd
+	reverse_proxy app:3000
+}

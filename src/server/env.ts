@@ -17,6 +17,14 @@ const envSchema = z.object({
   LLM_REASONING_EFFORT: z.string().optional(),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().optional(),
+  // Пустая строка трактуется как «не задано», чтобы дефолт зависел от порта.
+  SMTP_SECURE: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional(),
+  ),
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().optional(),
