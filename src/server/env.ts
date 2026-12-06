@@ -1,0 +1,48 @@
+import { z } from "zod";
+
+const envSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+  SESSION_SECRET: z.string().min(32),
+  CONSENT_IP_PEPPER: z.string().min(16).optional(),
+  APP_URL: z.string().url().default("http://localhost:3000"),
+  IDENTITY_ENCRYPTION_KEY: z.string().min(16).optional(),
+  IDENTITY_KEY_VERSION: z.string().default("v1"),
+  LLM_PROVIDER: z.enum(["fake", "yandex", "gigachat", "qwen"]).default("fake"),
+  LLM_BASE_URL: z.string().optional(),
+  LLM_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().optional(),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
+  LLM_MAX_TOKENS: z.coerce.number().int().positive().default(1200),
+  /** Для reasoning-моделей: ограничить «размышления», чтобы ответ уложился в лимит. */
+  LLM_REASONING_EFFORT: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+let cached: Env | null = null;
+
+/** Ленивое чтение env: сборка не падает, ошибка понятна при первом использовании. */
+export function getEnv(): Env {
+  if (cached) return cached;
+
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Некорректное окружение: ${issues}`);
+  }
+
+  cached = parsed.data;
+  return cached;
+}
+
+export function isProduction(): boolean {
+  return process.env.NODE_ENV === "production";
+}

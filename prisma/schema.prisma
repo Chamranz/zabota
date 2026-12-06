@@ -1,0 +1,473 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  LEADER
+  MEMBER
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  REVOKED
+}
+
+enum SurveyFrequency {
+  WEEK
+  BIWEEK
+  MONTH
+}
+
+enum CycleStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+
+enum SubmissionStatus {
+  IN_PROGRESS
+  SUBMITTED
+}
+
+enum Direction {
+  TASKS
+  TEAM
+  LEADER
+}
+
+enum TrafficColor {
+  GREEN
+  YELLOW
+  RED
+}
+
+enum RecommendationOwner {
+  SUBMISSION
+  TEAM_CYCLE
+}
+
+enum Feedback {
+  USEFUL
+  NOT_USEFUL
+}
+
+enum HelpSignalStatus {
+  NEW
+  ACKNOWLEDGED
+}
+
+enum NotificationType {
+  SURVEY_NEW
+  SURVEY_REMINDER
+  COLOR_CHANGED
+  HELP_SIGNAL
+}
+
+enum NotificationChannel {
+  EMAIL
+  TELEGRAM
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  emailVerifiedAt DateTime?
+  role            UserRole  @default(MEMBER)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  deletedAt       DateTime?
+
+  memberships            Membership[]
+  consents               Consent[]
+  sessions               Session[]
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
+  ownedTeam              Team?                   @relation("TeamOwner")
+  createdInvites         TeamInvite[]            @relation("TeamInviteCreator")
+  auditLogs              AuditLog[]              @relation("AuditActor")
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  ipHash    String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Consent {
+  id         String    @id @default(cuid())
+  userId     String
+  docVersion String
+  docHash    String
+  grantedAt  DateTime  @default(now())
+  revokedAt  DateTime?
+  ipHash     String?
+  userAgent  String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AliasTheme {
+  id     String   @id @default(cuid())
+  key    String   @unique
+  title  String
+  labels String[]
+
+  teams Team[]
+}
+
+model Team {
+  id           String          @id @default(cuid())
+  name         String
+  ownerUserId  String          @unique
+  aliasThemeId String?
+  frequency    SurveyFrequency @default(MONTH)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  owner      User        @relation("TeamOwner", fields: [ownerUserId], references: [id])
+  aliasTheme AliasTheme? @relation(fields: [aliasThemeId], references: [id])
+
+  memberships Membership[]
+  cycles      SurveyCycle[]
+  aliases     Alias[]
+  invites     TeamInvite[]
+  helpSignals HelpSignal[]
+}
+
+/// Ссылка-приглашение в команду. В БД хранится только хеш токена:
+/// открытая ссылка показывается руководителю один раз при выпуске.
+model TeamInvite {
+  id              String    @id @default(cuid())
+  teamId          String
+  tokenHash       String    @unique
+  createdByUserId String
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  acceptedCount   Int       @default(0)
+  lastAcceptedAt  DateTime?
+  createdAt       DateTime  @default(now())
+
+  team      Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdBy User @relation("TeamInviteCreator", fields: [createdByUserId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, createdAt])
+  @@index([expiresAt])
+}
+
+model Alias {
+  id        String   @id @default(cuid())
+  teamId    String
+  label     String
+  emoji     String?
+  createdAt DateTime @default(now())
+
+  team        Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  assignment  AliasAssignment?
+  submissions Submission[]
+  helpSignals HelpSignal[]
+
+  @@unique([teamId, label])
+}
+
+model Membership {
+  id          String           @id @default(cuid())
+  teamId      String
+  userId      String
+  role        UserRole         @default(MEMBER)
+  status      MembershipStatus @default(INVITED)
+  nameVisible Boolean          @default(false)
+  invitedAt   DateTime         @default(now())
+  joinedAt    DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  team            Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  aliasAssignment AliasAssignment?
+  submissions     Submission[]
+  helpSignals     HelpSignal[]
+
+  @@unique([teamId, userId])
+  @@index([teamId, status])
+}
+
+model AliasAssignment {
+  id              String   @id @default(cuid())
+  aliasId         String   @unique
+  membershipId    String   @unique
+  encryptedUserId String
+  keyVersion      String
+  createdAt       DateTime @default(now())
+
+  alias      Alias      @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+}
+
+model SurveyTemplate {
+  id        String   @id @default(cuid())
+  version   String
+  title     String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  questions Question[]
+  cycles    SurveyCycle[]
+
+  @@unique([version])
+}
+
+model Question {
+  id            String    @id @default(cuid())
+  templateId    String
+  direction     Direction
+  sortOrder     Int
+  text          String
+  reverseScored Boolean   @default(false)
+
+  template SurveyTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  answers  Answer[]
+
+  @@unique([templateId, sortOrder])
+}
+
+/// Один активный цикл на команду гарантирует частичный уникальный индекс
+/// SurveyCycle_teamId_active_key (WHERE status = 'ACTIVE'). Он объявлен
+/// в миграции 20261130201500_survey_cycle_active_unique и не описывается
+/// в Prisma schema: при `migrate dev --create-only` не удалять DROP INDEX.
+model SurveyCycle {
+  id           String      @id @default(cuid())
+  teamId       String
+  templateId   String
+  startsAt     DateTime
+  windowEndsAt DateTime
+  status       CycleStatus @default(DRAFT)
+  createdAt    DateTime    @default(now())
+
+  team     Team           @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  template SurveyTemplate @relation(fields: [templateId], references: [id])
+
+  submissions     Submission[]
+  leaderSteps     LeaderStep[]
+  leaderRatings   LeaderRating[]
+  recommendations Recommendation[]
+
+  @@index([teamId, startsAt])
+  @@index([status, windowEndsAt])
+}
+
+model Submission {
+  id           String           @id @default(cuid())
+  cycleId      String
+  membershipId String
+  aliasId      String
+  status       SubmissionStatus @default(IN_PROGRESS)
+  isLeaderSelf Boolean          @default(false)
+  startedAt    DateTime         @default(now())
+  submittedAt  DateTime?
+  totalSeconds Int?
+
+  cycle      SurveyCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  membership Membership  @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  alias      Alias       @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+
+  answers         Answer[]
+  scores          Score[]
+  recommendations Recommendation[]
+
+  @@unique([cycleId, membershipId])
+  @@index([cycleId, status])
+}
+
+model Answer {
+  id           String @id @default(cuid())
+  submissionId String
+  questionId   String
+  value        Int
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, questionId])
+}
+
+model Score {
+  id           String       @id @default(cuid())
+  submissionId String
+  direction    Direction
+  rawScore     Float
+  normalized   Float
+  color        TrafficColor
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, direction])
+}
+
+model Interpretation {
+  id        String    @id @default(cuid())
+  direction Direction
+  version   String
+  minScore  Float
+  maxScore  Float
+  text      String
+
+  @@unique([direction, version, minScore])
+  @@index([direction, version])
+}
+
+model Practice {
+  id        String    @id @default(cuid())
+  key       String    @unique
+  direction Direction
+  title     String
+  summary   String
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+
+  recommendations Recommendation[]
+}
+
+model Recommendation {
+  id            String              @id @default(cuid())
+  ownerType     RecommendationOwner
+  submissionId  String?
+  cycleId       String?
+  direction     Direction
+  practiceId    String?
+  text          String
+  model         String
+  promptVersion String
+  feedback      Feedback?
+  createdAt     DateTime            @default(now())
+
+  submission Submission?  @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  cycle      SurveyCycle? @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  practice   Practice?    @relation(fields: [practiceId], references: [id])
+
+  @@index([submissionId])
+  @@index([cycleId])
+}
+
+model LeaderStep {
+  id        String    @id @default(cuid())
+  cycleId   String
+  direction Direction
+  sortOrder Int
+  text      String
+  doneAt    DateTime?
+  feedback  Feedback?
+  createdAt DateTime  @default(now())
+
+  cycle SurveyCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@unique([cycleId, sortOrder])
+}
+
+model LeaderRating {
+  id           String    @id @default(cuid())
+  cycleId      String
+  direction    Direction
+  avgScore     Float
+  answersCount Int
+  createdAt    DateTime  @default(now())
+
+  cycle SurveyCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@unique([cycleId, direction])
+}
+
+model HelpSignal {
+  id             String           @id @default(cuid())
+  teamId         String
+  membershipId   String
+  aliasId        String
+  withName       Boolean          @default(false)
+  reason         String?
+  status         HelpSignalStatus @default(NEW)
+  createdAt      DateTime         @default(now())
+  acknowledgedAt DateTime?
+
+  team       Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  alias      Alias      @relation(fields: [aliasId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, createdAt])
+}
+
+model Notification {
+  id        String              @id @default(cuid())
+  userId    String
+  type      NotificationType
+  channel   NotificationChannel
+  payload   Json
+  sentAt    DateTime?
+  readAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model NotificationPreference {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  emailEnabled    Boolean  @default(true)
+  telegramEnabled Boolean  @default(false)
+  telegramChatId  String?
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  event     String
+  actorId   String?
+  entity    String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+model LlmLog {
+  id            String   @id @default(cuid())
+  requestHash   String
+  promptVersion String
+  response      Json
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}

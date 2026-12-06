@@ -1,0 +1,198 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { StartCycleButton } from "@/components/survey/start-cycle-button";
+import { InviteControls } from "@/components/team/invite-controls";
+import { TeamSettingsForm } from "@/components/team/team-settings-form";
+import { nextCycleStart } from "@/core/survey/window";
+import type { MembershipState } from "@/core/team/types";
+import { getCurrentUser } from "@/server/auth/current-user";
+import { getLeaderCycleSummary } from "@/server/survey/service";
+import { getTeamOverview } from "@/server/team/service";
+
+export const metadata: Metadata = {
+  title: "Команда",
+};
+
+const frequencyLabels = {
+  WEEK: "Раз в неделю",
+  BIWEEK: "Раз в две недели",
+  MONTH: "Раз в месяц",
+} as const;
+
+const memberStatusLabels: Record<MembershipState, string> = {
+  ACTIVE: "В команде",
+  INVITED: "Приглашение не принято",
+  REVOKED: "Участие отозвано",
+};
+
+const cycleStatusLabels = {
+  DRAFT: "черновик",
+  ACTIVE: "идёт сейчас",
+  CLOSED: "закрыт",
+} as const;
+
+const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+const dateTimeFormatter = new Intl.DateTimeFormat("ru-RU", {
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Moscow",
+});
+
+export default async function TeamPage() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login?next=%2Fteam");
+  }
+
+  const overview = await getTeamOverview(user.id);
+
+  if (!overview) {
+    redirect("/team/new");
+  }
+
+  const cycleSummary = await getLeaderCycleSummary(user.id);
+
+  const activeInvite = overview.invites.find((invite) => invite.status === "ACTIVE") ?? null;
+  const readinessTone = overview.readiness.ready
+    ? "bg-status-green/10 text-status-green"
+    : "bg-status-yellow/10 text-status-yellow";
+
+  return (
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
+      <header className="flex flex-col gap-2">
+        <p className="text-sm text-brand-indigo/60">Экран 7 · Команда</p>
+        <h1 className="text-3xl">{overview.teamName}</h1>
+        <p className="text-base text-brand-indigo/80">
+          Набор псевдонимов: {overview.aliasThemeTitle ?? "не выбран"} ·{" "}
+          {frequencyLabels[overview.frequency]}
+        </p>
+      </header>
+
+      <section className={`rounded-lg p-5 ${readinessTone}`}>
+        <h2 className="text-lg">Готовность к опросу</h2>
+        <p className="mt-2 text-base">
+          Приняли приглашение: {overview.readiness.accepted} из {overview.readiness.required}.
+        </p>
+        <p className="mt-1 text-sm">
+          {overview.readiness.ready
+            ? "Команда готова: можно запускать опрос."
+            : `Нужно ещё ${overview.readiness.remaining} принятых приглашений.`}
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <div>
+          <h2 className="text-xl">Опрос команды</h2>
+          <p className="mt-2 text-sm text-brand-indigo/70">
+            Окно — 3 рабочих дня без субботы и воскресенья. Сотрудники проходят 12
+            вопросов, руководитель — 8, без блока «Я и руководитель».
+          </p>
+        </div>
+
+        {cycleSummary ? (
+          <div className="flex flex-col gap-2 rounded-md border border-brand-indigo/10 px-4 py-3">
+            <p className="text-base font-medium">
+              Статус: {cycleStatusLabels[cycleSummary.status]}
+            </p>
+            <p className="text-sm text-brand-indigo/70">
+              Окно до {dateTimeFormatter.format(cycleSummary.windowEndsAt)} (МСК).
+            </p>
+            <p className="text-sm text-brand-indigo/70">
+              Отправили: {cycleSummary.submittedCount} из {cycleSummary.totalSubmissions}.
+              В процессе: {cycleSummary.inProgressCount}.
+            </p>
+            <p className="text-sm text-brand-indigo/60">
+              Следующий плановый старт:{" "}
+              {dateTimeFormatter.format(
+                nextCycleStart(cycleSummary.startsAt, overview.frequency),
+              )}{" "}
+              (МСК). Частоту можно изменить в настройках.
+            </p>
+          </div>
+        ) : (
+          <p className="text-base text-brand-indigo/80">Циклов ещё не было.</p>
+        )}
+
+        <StartCycleButton
+          ready={overview.readiness.ready}
+          activeCycleId={cycleSummary?.status === "ACTIVE" ? cycleSummary.cycleId : null}
+          remaining={overview.readiness.remaining}
+        />
+
+        <p className="text-sm text-brand-indigo/60">
+          Опрос запускается вручную: руководитель выбирает момент, когда команда готова.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <div>
+          <h2 className="text-xl">Ссылка-приглашение</h2>
+          <p className="mt-2 text-sm text-brand-indigo/70">
+            {activeInvite
+              ? `Активная ссылка действует до ${dateFormatter.format(activeInvite.expiresAt)}. Приняли по ней: ${activeInvite.acceptedCount}.`
+              : "Активной ссылки нет. Выпусти новую, чтобы приглашать людей."}
+          </p>
+        </div>
+
+        <InviteControls activeInviteId={activeInvite?.id ?? null} />
+
+        <p className="text-sm text-brand-indigo/60">
+          Ссылка показывается один раз при выпуске. Если потерял — выпусти новую:
+          старая перестанет работать.
+        </p>
+      </section>
+
+      <section className="rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <h2 className="text-xl">Участники под псевдонимами</h2>
+        <p className="mt-2 text-sm text-brand-indigo/70">
+          Руководитель видит только псевдонимы и статусы. Почта и имена сюда не попадают.
+        </p>
+
+        {overview.members.length === 0 ? (
+          <p className="mt-4 text-base">Пока никто не принял приглашение.</p>
+        ) : (
+          <ul className="mt-4 flex flex-col gap-3">
+            {overview.members.map((member, index) => (
+              <li
+                key={`${member.aliasLabel ?? "member"}-${index}`}
+                className="flex items-center justify-between gap-3 rounded-md border border-brand-indigo/10 px-4 py-3"
+              >
+                <span className="text-base font-medium">
+                  {member.emoji ? `${member.emoji} ` : ""}
+                  {member.aliasLabel ?? "Псевдоним не назначен"}
+                </span>
+                <span className="text-sm text-brand-indigo/70">
+                  {memberStatusLabels[member.status]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <h2 className="text-xl">Настройки</h2>
+        <p className="mt-2 text-sm text-brand-indigo/70">
+          Набор псевдонимов фиксируется при создании команды. Название и частоту можно
+          менять.
+        </p>
+        <div className="mt-4">
+          <TeamSettingsForm name={overview.teamName} frequency={overview.frequency} />
+        </div>
+      </section>
+
+      <Link href="/profile" className="text-base underline">
+        Перейти в профиль
+      </Link>
+    </main>
+  );
+}

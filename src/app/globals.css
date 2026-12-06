@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/*
+ * Дизайн-токены «Забота.» из refer/design_rules.md.
+ * Шрифты Manrope и Golos Text подключаются self-hosted на этапе E0-2.
+ */
+@theme {
+  --color-brand-indigo: #202944;
+  --color-brand-blue: #859aff;
+  --color-brand-violet: #a283e2;
+  --color-brand-orange: #ff963f;
+  --color-brand-lavender: #f8f7fc;
+  --color-brand-surface: #ffffff;
+
+  --color-status-green: #2e7d5b;
+  --color-status-yellow: #c98a1b;
+  --color-status-red: #c24b4b;
+
+  --font-heading: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  --shadow-card: 0 2px 12px rgba(32, 41, 68, 0.08);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-brand-lavender);
+    color: var(--color-brand-indigo);
+    font-family: var(--font-body);
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-indigo);
+    outline-offset: 2px;
+  }
+}

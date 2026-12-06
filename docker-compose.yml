@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: zabota-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zabota
+      POSTGRES_PASSWORD: zabota
+      POSTGRES_DB: zabota
+    ports:
+      - "5433:5432"
+    volumes:
+      - zabota-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zabota -d zabota"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  zabota-db-data:

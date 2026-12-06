@@ -1,0 +1,247 @@
+# Передача задачи: состояние и следующие шаги
+
+Обновлено: 2026-11-30. Стек: Next.js 15 App Router + TypeScript + Prisma + PostgreSQL (Docker, порт 5433).
+
+## 1. Что уже сделано (задачи 1–10)
+
+| Область | Файлы | Статус |
+|---|---|---|
+| План и правила | [`plans/mvp-plan.md`](mvp-plan.md), [`plans/implementation-rules.md`](implementation-rules.md) | готово |
+| Дизайн-токены из брендбука | [`refer/design_rules.md`](../refer/design_rules.md) | готово, геометрия — рабочее предложение |
+| Каркас Next.js, Tailwind, CI | [`package.json`](../package.json), [`src/app/globals.css`](../src/app/globals.css), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | готово |
+| Схема БД, миграции, seed | [`prisma/schema.prisma`](../prisma/schema.prisma), [`prisma/seed.ts`](../prisma/seed.ts) | готово |
+| Скоринг и светофор | [`src/core/scoring/`](../src/core/scoring/) | готово, 17 тестов |
+| Политика доступа и DTO руководителя | [`src/core/access/`](../src/core/access/) | готово, 12 тестов |
+| OTP-вход, сессии, middleware | [`src/server/auth/`](../src/server/auth/), [`src/app/(auth)/`](../src/app/(auth)/), [`src/middleware.ts`](../src/middleware.ts) | готово, проверено в браузере |
+| Согласие, матрица, экраны 1–2 | [`src/content/`](../src/content/), [`src/core/consent/`](../src/core/consent/), [`src/server/consent/`](../src/server/consent/), [`src/app/consent/`](../src/app/consent/), [`src/app/invite/`](../src/app/invite/), [`src/components/`](../src/components/) | готово, 19 unit + 2 интеграционных теста |
+| Команда, псевдонимы, приглашения | [`src/core/privacy/`](../src/core/privacy/), [`src/core/team/`](../src/core/team/), [`src/server/team/`](../src/server/team/), [`src/db/team/`](../src/db/team/), [`src/app/team/`](../src/app/team/), [`src/app/invite/`](../src/app/invite/) | готово, 19 unit + 2 интеграционных теста |
+| Опросы, циклы, автосохранение | [`src/core/survey/`](../src/core/survey/), [`src/db/survey/`](../src/db/survey/), [`src/server/survey/`](../src/server/survey/), [`src/app/(employee)/survey/`](../src/app/%28employee%29/survey/), [`src/components/survey/`](../src/components/survey/) | готово, 21 unit + 3 интеграционных теста |
+| Личный результат | [`src/core/result/`](../src/core/result/), [`src/content/help.ts`](../src/content/help.ts), [`src/db/result/`](../src/db/result/), [`src/server/result/`](../src/server/result/), [`src/app/(employee)/result/`](../src/app/%28employee%29/result/) | готово, 15 unit + 4 интеграционных теста |
+
+Проверки: `typecheck`, `lint`, `test` (138 unit-тестов, 18 интеграционных на БД под `RUN_DB_TESTS=1`), `build` — зелёные. Healthcheck отвечает `{"status":"ok"}`.
+
+## 2. Запуск
+
+```bash
+docker compose up -d
+cp .env.example .env   # .env уже создан локально, но в git не попадает
+npx prisma migrate deploy
+npx prisma db seed
+npm run dev
+```
+
+Дев-сервер может быть уже запущен. Проверка: http://localhost:3000/api/health
+
+## 3. Задача 8 — сделано (экраны 1–2 и согласие)
+
+**Требования:** ФТ-02, ФТ-03, ФТ-04; истории С-1, С-2.
+
+### Что реализовано
+- [`src/content/consent.ts`](../src/content/consent.ts) — текст согласия, `CONSENT_VERSION`, разделы и дата редакции.
+- [`src/content/visibility.ts`](../src/content/visibility.ts) — матрица «Кто что видит» как данные.
+- [`src/core/consent/`](../src/core/consent/) — `canTakeSurvey` с причинами `MISSING | REVOKED | OUTDATED`, SHA-256 документа и IP-хеша, тесты.
+- [`src/server/consent/service.ts`](../src/server/consent/service.ts) — `getActiveConsent`, `grantConsent`, `revokeConsent` с каскадом и пересчётом `LeaderRating`, `deleteAccount` с анонимизацией почты.
+- [`src/server/consent/require-consent.ts`](../src/server/consent/require-consent.ts) и [`src/app/(employee)/layout.tsx`](../src/app/(employee)/layout.tsx) — consent gate; заглушки `/survey`, `/result`, `/help`.
+- [`src/server/consent/actions.ts`](../src/server/consent/actions.ts) — `grantConsentAction`, `revokeConsentAction`, `deleteAccountAction`.
+- Экраны [`/invite/[token]`](../src/app/invite/%5Btoken%5D/page.tsx), [`/consent`](../src/app/consent/page.tsx), [`/privacy`](../src/app/privacy/page.tsx), обновлённый [`/profile`](../src/app/profile/page.tsx).
+- `CONSENT_IP_PEPPER` в env: отдельная соль для необратимого IP-хеша.
+
+### Критерии приёмки
+- [x] Экран «Кто что видит» доступен до согласия и из профиля (ФТ-03).
+- [x] Согласие — отдельный документ с версией и хешем; без него опросы недоступны (ФТ-02).
+- [x] Отзыв в два нажатия; данные удаляются каскадом (ФТ-04).
+- [x] Удаление аккаунта удаляет сессии, OTP, ответы, результаты, сигналы.
+- [x] Unit-тесты `canTakeSurvey` и каскада + 2 интеграционных теста на реальной БД.
+- [x] Мобильный вид 375px, статусы всегда с текстом.
+
+## 4. Задача 9 — сделано (команда, псевдонимы, приглашения)
+
+**Требования:** ФТ-05, ФТ-06; история Р-1.
+
+### Что реализовано
+- [`prisma/schema.prisma`](../prisma/schema.prisma): модель `TeamInvite` с `tokenHash`, `expiresAt`, `revokedAt`, `acceptedCount`; `Team.ownerUserId` уникален. Миграция [`20261129235500_team_invites`](../prisma/migrations/20261129235500_team_invites/migration.sql).
+- [`src/core/privacy/identity-crypto.ts`](../src/core/privacy/identity-crypto.ts) — AES-256-GCM, конверт `v1.iv.tag.ciphertext`, AAD `teamId:membershipId`, тесты на чужой ключ и AAD.
+- [`src/server/privacy/identity-key.ts`](../src/server/privacy/identity-key.ts) — ключ из `IDENTITY_ENCRYPTION_KEY`; в production обязателен, в dev допустим производный от `SESSION_SECRET`.
+- [`src/core/team/`](../src/core/team/) — правила 4–15, TTL 14 дней, хеш токена, выбор свободного псевдонима, DTO без персональных полей.
+- [`src/server/team/service.ts`](../src/server/team/service.ts) — `createTeam`, `updateTeamSettings`, `issueInvite`, `revokeInvite`, `acceptInvite`, `ensureAliasForUser`, `resolveInvite`, `getTeamOverview`.
+- [`src/db/team/leader-repository.ts`](../src/db/team/leader-repository.ts) — чтение для руководителя без join к пользователям; статический тест [`leader-repository.test.ts`](../src/db/team/leader-repository.test.ts).
+- [`src/db/team/member-repository.ts`](../src/db/team/member-repository.ts) — данные своей команды и своего псевдонима.
+- [`src/server/auth/actor.ts`](../src/server/auth/actor.ts) — роль берётся из `Membership`, а не из `User.role`.
+- [`src/server/team/actions.ts`](../src/server/team/actions.ts) — Server Actions с zod и проверкой прав.
+- Экраны [`/team/new`](../src/app/team/new/page.tsx), [`/team`](../src/app/team/page.tsx), обновлённые [`/invite/[token]`](../src/app/invite/%5Btoken%5D/page.tsx), [`/profile`](../src/app/profile/page.tsx), [`/`](../src/app/page.tsx).
+- Компоненты [`src/components/team/`](../src/components/team/): создание команды, настройки, выпуск и отзыв ссылки, принятие приглашения.
+
+### Принятые решения
+- Одна переиспользуемая ссылка на команду, TTL 14 дней; выпуск новой отзывает старую.
+- Отзыв согласия оставляет `Membership` в `ACTIVE`, удаляет `AliasAssignment`; повторная выдача согласия восстанавливает связку через `ensureAliasForUser`.
+- Один ключ AES v1, AAD `teamId:membershipId`; ротация и мультиключ — задача 16.
+- Повторное приглашение идемпотентно: активный участник не дублируется, `REVOKED` реактивируется, лимит 15 проверяется всегда.
+- Набор псевдонимов фиксируется при создании команды; название и частоту можно менять.
+
+### Критерии приёмки
+- [x] Руководитель создаёт одну команду, выбирает набор и частоту, получает ссылку.
+- [x] Ссылка хранится только хешем, имеет TTL, отзывается и перевыпускается.
+- [x] Сотрудник принимает приглашение, получает постоянный псевдоним, связка шифруется AES-256-GCM.
+- [x] После 4 принятых появляется готовность к первому циклу; 16-й участник отклоняется.
+- [x] Руководитель видит только статусы приглашений и alias-проекции, без join к пользователям.
+- [x] Повторное принятие и повторное приглашение идемпотентны.
+- [x] Нет ПДн в логах, тесты зелёные, мобильный вид 375px проверен.
+
+### Проверено
+- Интеграционные тесты: 4 принятых, отсутствие email в leader-DTO, расшифровка связки, перевыпуск и отзыв ссылки, лимит 15.
+- Страницы `/profile`, `/team/new`, `/team`, `/invite/[token]` проверены через серверный рендер; экран приглашения — в браузере на 375px.
+- Форма принятия отрисована; серверный сценарий принятия покрыт интеграционным тестом.
+
+## 5. Задача 10 — сделано (опросы, циклы, автосохранение)
+
+**Требования:** ФТ-08, ФТ-10, ФТ-11, С-3, Р-7.
+
+### Что реализовано
+- [`src/core/survey/`](../src/core/survey/) — чистый домен: [`window.ts`](../src/core/survey/window.ts) (3 рабочих дня по Москве без DST, `cycleWindowEnd`, `isCycleOpen`, `nextCycleStart`), [`questions.ts`](../src/core/survey/questions.ts) (руководителю 8 вопросов без `LEADER`), [`progress.ts`](../src/core/survey/progress.ts) (первый неотвеченный, прогресс), [`types.ts`](../src/core/survey/types.ts).
+- Миграция [`20261130201500_survey_cycle_active_unique`](../prisma/migrations/20261130201500_survey_cycle_active_unique/migration.sql) — частичный уникальный индекс `SurveyCycle_teamId_active_key` (`WHERE status = 'ACTIVE'`).
+- [`src/db/survey/repository.ts`](../src/db/survey/repository.ts) — активный/последний цикл, submission с вопросами и ответами, участники с псевдонимом, сводка цикла только счётчиками.
+- [`src/server/survey/service.ts`](../src/server/survey/service.ts) — `startCycle`, `getSurveyState`, `saveAnswer`, `submitSurvey`, `closeExpiredCycles`, `getLeaderCycleSummary`.
+- [`src/server/survey/leader-ratings.ts`](../src/server/survey/leader-ratings.ts) — общий пересчёт `LeaderRating`; consent-сервис переиспользует его без изменения поведения.
+- [`src/server/survey/actions.ts`](../src/server/survey/actions.ts) — Server Actions с zod, проверкой прав и активного согласия.
+- Экраны: [`/survey`](../src/app/%28employee%29/survey/page.tsx) (редирект на активный цикл или «нет опроса»), [`/survey/[cycleId]`](../src/app/%28employee%29/survey/%5BcycleId%5D/page.tsx), клиентская форма [`survey-form.tsx`](../src/components/survey/survey-form.tsx); [`/team`](../src/app/team/page.tsx) получил блок цикла и [`StartCycleButton`](../src/components/survey/start-cycle-button.tsx).
+
+### Принятые решения
+- Первый цикл запускается вручную кнопкой руководителя; повторный запуск идемпотентен и возвращает существующий цикл.
+- Руководитель проходит 8 вопросов (`TASKS` + `TEAM`), `isLeaderSelf = true`; его `Score` пишется, но в `LeaderRating` и цвет команды не входит.
+- Окно — конец 3-го рабочего дня по Москве (UTC+3, без DST). Праздники в MVP не учитываются.
+- В цикл попадают только `ACTIVE`-участники с `AliasAssignment`; отзыв согласия исключает человека автоматически.
+- К концу окна цикл переходит в `CLOSED`; незавершённые `IN_PROGRESS` остаются историей и в агрегатах не учитываются.
+- Отправка валидирует полноту, считает баллы только на сервере, пишет `Score`, `SUBMITTED`, `totalSeconds` в одной транзакции и пересчитывает `LeaderRating` при 4+ ответивших.
+- Истёкшие циклы закрываются оппортунистически при обращении к сервисам: worker/cron появится в задаче 17.
+
+### Критерии приёмки
+- [x] Руководитель запускает цикл после 4 принятых; окно — 3 рабочих дня.
+- [x] Активные участники получают `Submission`, руководитель — с `isLeaderSelf = true`.
+- [x] Сотрудник проходит 12 вопросов, руководитель — 8, без блока `LEADER`.
+- [x] Ответы автосохраняются (upsert) и восстанавливаются после перезагрузки.
+- [x] Отправка считает баллы только на сервере и сохраняет `Score`, `SUBMITTED`, `totalSeconds`.
+- [x] Поздняя отправка отклоняется, повторный запуск не создаёт дубль.
+- [x] Тесты зелёные, 375px проверен, ПДн и ответы в логах отсутствуют.
+
+### Проверено
+- Интеграционные тесты: конкурентный запуск без дубля, 12/8 вопросов, upsert ответа, запрет `LEADER` руководителю, `INCOMPLETE`, 3 и 2 `Score`, `LeaderRating` при 4 ответивших, приватность сводки, поздняя отправка и `CLOSED`.
+- Consent- и team-интеграционные тесты остались зелёными после выноса пересчёта рейтинга.
+
+## 6. Задача 11 — сделано (личный результат)
+
+**Требования:** ФТ-12, ФТ-13, ФТ-15, ФТ-16, С-4.
+
+### Что реализовано
+- [`src/core/result/`](../src/core/result/) — чистый домен: [`selectInterpretation`](../src/core/result/result.ts) с включительными границами, [`selectAdvice`](../src/core/result/result.ts) с приоритетом слабого направления, [`buildPersonalResultView`](../src/core/result/result.ts) как DTO без лишних полей.
+- [`src/content/result.ts`](../src/content/result.ts) — подписи зон и направлений, тексты экрана и нейтральный фолбэк интерпретации.
+- [`src/content/help.ts`](../src/content/help.ts) — контакты помощи для красной зоны с `sourceUrl`, `checkedAt` и `needsVerification`.
+- [`src/db/result/repository.ts`](../src/db/result/repository.ts) — последняя `SUBMITTED`-анкета по своему `membershipId`, интерпретации `v1`, активные практики; без псевдонимов и персональных данных.
+- [`src/server/result/service.ts`](../src/server/result/service.ts) — `getPersonalResult` → `NO_RESULT | RESULT`, личный цвет через `personalColor`, у руководителя только `TASKS` и `TEAM`.
+- [`src/app/(employee)/result/page.tsx`](../src/app/%28employee%29/result/page.tsx) и [`src/components/result/result-view.tsx`](../src/components/result/result-view.tsx) — пустое состояние, блок цвета, карточки направлений, 2–3 совета, блок помощи, ссылки, mobile-first 375px.
+- В [`/profile`](../src/app/profile/page.tsx) добавлена ссылка «Мой результат», чтобы экран был доступен после входа.
+- [`src/db/result/repository.test.ts`](../src/db/result/repository.test.ts) — статический тест приватности репозитория.
+
+### Принятые решения
+- Советы берутся из библиотеки `Practice`; LLM, `Recommendation` и обратная связь «Полезно / Не очень» — задача 12.
+- Показывается только последний отправленный цикл; история результатов — позже.
+- Блок помощи включается только при личном красном цвете. Красное отдельное направление получает текстовую интерпретацию.
+- Контакты: `112` и федеральная психологическая служба с пометкой `needsVerification`; номера и формулировки требуют юридической и клинической проверки до пилота.
+- Баллы, ответы и персональные данные в логи не пишутся.
+
+### Критерии приёмки
+- [x] `/result` показывает личный цвет с текстовым названием зоны.
+- [x] Видны три направления с баллами и интерпретациями; у руководителя — два.
+- [x] «Я и руководитель» не влияет на личный цвет.
+- [x] Показаны 2–3 конкретных совета из библиотеки практик.
+- [x] При красной зоне виден блок контактов помощи.
+- [x] Нет отправок — понятное пустое состояние со ссылкой на опрос.
+- [x] Результат читает только свои данные, в логах нет баллов.
+- [x] Unit и интеграционные тесты зелёные, 375px проверен.
+
+### Проверено
+- Unit: границы 2.49/2.5/3.49/3.5, отсутствие подходящей строки, порядок и лимит советов, исключение неактивных, DTO без лишних полей, личный цвет без `LEADER`.
+- Интеграционные: результат только по `SUBMITTED`, последний цикл, у руководителя нет `LEADER`, красная зона включает помощь, `NO_RESULT` без отправок и без участия, свои `Score` не смешиваются с чужими, в логах нет вывода.
+- `typecheck`, `lint`, `test`, интеграционные тесты под `RUN_DB_TESTS=1` и healthcheck — зелёные.
+
+## 7. Задача 12 — сделано (LLM-рекомендации и шаги руководителю)
+
+**Требования:** ФТ-13, ФТ-14; частично ФТ-07, ФТ-17, Р-3, Р-4.
+
+### Что реализовано
+- [`src/core/llm/`](../src/core/llm/) — чистый домен: `types.ts` (интерфейс `LlmProvider`, константа `PROMPT_VERSION`, лимиты 2–3 и 3), `request.ts` (сборка запроса только из whitelisted полей), `schema.ts` (zod-схема ответа и разбор JSON из markdown), `filter.ts` (пост-фильтр запретов), `fallback.ts` (фолбэк через [`selectAdvice`](../src/core/result/result.ts)).
+- [`src/server/llm/prompts/`](../src/server/llm/prompts/) — версионированный системный промпт v1 с запретами из ТЗ и реестр версий.
+- [`src/server/llm/`](../src/server/llm/) — `FakeProvider`, HTTP-адаптер за интерфейсом (`yandex`/`gigachat` через OpenAI-совместимый эндпоинт), фабрика по env, таймаут из `LLM_TIMEOUT_MS`, `hash.ts`.
+- [`src/db/recommendation/`](../src/db/recommendation/) — запись и чтение `Recommendation`, запись `feedback` с проверкой владельца, `LlmLog` без идентификаторов, очистка TTL 30 дней.
+- [`src/db/leader-step/`](../src/db/leader-step/) — хранение `LeaderStep` по циклу.
+- [`src/server/llm/service.ts`](../src/server/llm/service.ts) — идемпотентный `ensureRecommendationsForSubmission`; [`src/server/llm/leader-steps.ts`](../src/server/llm/leader-steps.ts) — `ensureLeaderStepsForCycle` при 4+.
+- Интеграция: [`submitSurvey`](../src/server/survey/service.ts) генерирует советы после коммита; [`getPersonalResult`](../src/server/result/service.ts) читает и до-генерирует их; экран [`/result`](../src/app/%28employee%29/result/page.tsx) показывает советы с оценкой; Server Action [`setRecommendationFeedbackAction`](../src/server/result/actions.ts).
+- Leader-safe DTO [`buildLeaderStepsView`](../src/core/access/leader-view.ts) без ПДн для задачи 13.
+
+### Принятые решения
+- Генерация синхронная при отправке (после коммита) плюс ленивая идемпотентная до-генерация при открытии результата; pg-boss — задача 17.
+- Провайдер по умолчанию `FakeProvider`; реальный адаптер включается через env; ключ только в env.
+- `LlmLog` хранит обезличенный валидированный ответ, `promptVersion` и `requestHash`; TTL 30 дней.
+- Шаги руководителю генерируются и хранятся в задаче 12, UI и отметки «сделал» — в задаче 13.
+- Оценка «Полезно / Не очень» — на каждую `Recommendation` отдельно.
+- Новых миграций нет: модели `Recommendation`, `LeaderStep`, `LlmLog` уже были в схеме.
+
+### Критерии приёмки
+- [x] `LlmProvider` за интерфейсом, `FakeProvider` для тестов, реальный адаптер по env.
+- [x] Системный промпт версионирован, изменения только с повышением версии.
+- [x] Ответ модели проходит zod-схему и пост-фильтр запретов.
+- [x] 2–3 рекомендации сохраняются с `practiceId`, `model`, `promptVersion`.
+- [x] При ошибке, таймауте или невалидном JSON пользователь видит фолбэк из практик.
+- [x] `LlmLog` без идентификаторов, TTL 30 дней.
+- [x] «Полезно / Не очень» сохраняется в `Recommendation.feedback`.
+- [x] 3 шага руководителю генерируются при 4+ и не содержат ПДн.
+- [x] Unit (138) и интеграционные (18) тесты зелёные, ПДн в логах нет.
+
+### Проверено
+- Unit: схема, разбор markdown, пост-фильтр (диагнозы, лекарства, обещания, поиск автора, санкции), фолбэк, порядок практик, отсутствие ПДн в запросе; статические тесты приватности репозиториев.
+- Интеграционные: запись 2–3 рекомендаций, фолбэк при сбое и невалидном JSON, пост-фильтр запрещённого текста, оценка только своей рекомендации, 3 шага при 4+ и 0 при меньшем числе, журнал без идентификаторов и очистка по TTL.
+
+## 8. Дальше по плану (кратко)
+
+| № | Задача | Ключевые ФТ |
+|---|---|---|
+| 12 | LLM: библиотека практик, провайдер, промпт, zod-схема, фолбэк, журнал 30 дней — сделано | ФТ-13, ФТ-14 |
+| 13 | Кабинет руководителя: светофор, alias-цвета при 4+, шаги, средняя оценка, своё состояние | ФТ-07, ФТ-14, ФТ-17, ФТ-18, ФТ-19 |
+| 14 | Сигнал «нужна помощь»: псевдоним или имя, уведомление, сценарий разговора | ФТ-20, Р-6 |
+| 15 | Уведомления: Email + Telegram, напоминание через 2 дня, настройки | ФТ-21, С-8 |
+| 16 | Безопасность и 152-ФЗ: ротация ключей, аудит без ПДн, rate limit, e2e-тесты утечек | НФТ |
+| 17 | Деплой в РФ: TLS, worker, cron, бэкапы, мониторинг | — |
+| 18 | Пилот: метрики 70%+, медиана 5 мин, «полезно» 60%+, интервью | — |
+
+## 9. Технический долг
+
+- Шрифты Manrope и Golos Text пока с system fallback — нужен self-hosted `next/font/local`.
+- SMTP-канал: `ConsoleEmailSender` выводит код в лог; реальная отправка — в задаче 15.
+- `favicon` отсутствует — добавить `src/app/icon.svg` с круговым знаком.
+- `typedRoutes` отключён из-за динамических `redirect`.
+- `package.json#prisma.seed` устарел в Prisma 7 — перейти на `prisma.config.ts`.
+- Диагностические цвета и радиусы — рабочие предложения, проверить контраст и утвердить.
+- Текст согласия и политики — черновик, нужна юридическая проверка до пилота.
+- Интеграционные тесты запускаются только с `RUN_DB_TESTS=1`; в CI без PostgreSQL пропускаются.
+- Нет rate limit на принятие приглашения и выпуск ссылки; добавить в задаче 16.
+- `IDENTITY_ENCRYPTION_KEY` в production обязателен; dev-фолбэк производного ключа нужно явно запретить в деплое.
+- Набор псевдонимов нельзя сменить после создания команды — осознанное ограничение MVP.
+- Нет worker/cron и pg-boss: истёкшие циклы закрываются оппортунистически, напоминания — задача 15, cron — задача 17.
+- Частичный уникальный индекс активного цикла описан только в SQL-миграции. При `prisma migrate dev --create-only` не удалять `DROP INDEX "SurveyCycle_teamId_active_key"`.
+- Нет rate limit на сохранение ответа и запуск цикла; добавить в задаче 16.
+- Контакты помощи: номер федеральной психологической службы помечен `needsVerification`, нужна юридическая и клиническая проверка до пилота.
+- История личных результатов и обратная связь «Полезно / Не очень» не входят в задачу 11; обратная связь появилась вместе с `Recommendation` в задаче 12.
+- Реальный LLM-провайдер настроен локально через `.env` (aitunnel, `LLM_PROVIDER="qwen"`, модель deepseek), проверен живым запросом; в тестах принудительно `FakeProvider` (`vitest.config.ts`). До пилота проверить договор «без обучения на данных».
+- Reasoning-модели: `LLM_REASONING_EFFORT="none"` и `LLM_MAX_TOKENS`, иначе «размышления» съедают лимит и `content` приходит пустым. Провайдер делает до 3 попыток при пустом ответе/сетевом сбое; таймаут — `LLM_TIMEOUT_MS`.
+- SMTP-креды (Yandex 360) прописаны в `.env` для задачи 15; текущий `ConsoleEmailSender` их не использует.
+- UI шагов руководителя и отметка «сделал» — задача 13; worker/cron и TTL-очистка журнала по расписанию — задача 17 (сейчас очистка оппортунистическая).
+- Тесты требуют Node 20+ (vite 7): на Node 18 конфиг Vitest не загружается.
+
+## 10. Правила, которые нельзя нарушать
+
+1. Руководитель никогда не получает join `Membership → User`; только alias-проекции.
+2. Агрегаты только при 4+ ответивших, иначе `INSUFFICIENT_DATA`.
+3. Блок «Я и руководитель» не входит в личный цвет.
+4. Результат руководителя не входит в цвет команды.
+5. Баллы считает сервер; LLM не видит ПДн и свободного текста.
+6. ПДн и ответы не пишутся в логи.
+7. LLM не видит ПДн: только направления, баллы, цвет и id практик; `LlmLog` хранится без идентификаторов, TTL 30 дней.
