@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { SESSION_COOKIE_NAME, sessionCookieMaxAgeSeconds } from "@/core/auth/token";
-import { isProduction } from "../env";
 
 export interface SessionCookieOptions {
   httpOnly: true;
@@ -11,14 +10,18 @@ export interface SessionCookieOptions {
 }
 
 /**
- * Атрибуты сессионной куки: httpOnly, sameSite lax, secure в проде и долгий
- * maxAge (до абсолютного потолка сессии). Реальный срок проверяет БД.
+ * Атрибуты сессионной куки: httpOnly, sameSite lax, долгий maxAge (до
+ * абсолютного потолка сессии). Реальный срок проверяет БД.
+ *
+ * `secure` включаем только если приложение реально отдаётся по HTTPS (по схеме
+ * APP_URL). На HTTP-деплое (например, доступ по IP) secure-куку браузер не
+ * сохраняет — это выглядит как «автоматический выход».
  */
 export function sessionCookieOptions(): SessionCookieOptions {
   return {
     httpOnly: true,
     sameSite: "lax",
-    secure: isProduction(),
+    secure: (process.env.APP_URL ?? "").startsWith("https://"),
     path: "/",
     maxAge: sessionCookieMaxAgeSeconds(),
   };

@@ -27,8 +27,8 @@ afterEach(() => {
 });
 
 describe("sessionCookieOptions", () => {
-  it("в проде: httpOnly, lax, secure, долгий maxAge", () => {
-    vi.stubEnv("NODE_ENV", "production");
+  it("по HTTPS: httpOnly, lax, secure, долгий maxAge", () => {
+    vi.stubEnv("APP_URL", "https://zabota.example");
 
     expect(sessionCookieOptions()).toEqual({
       httpOnly: true,
@@ -39,8 +39,8 @@ describe("sessionCookieOptions", () => {
     });
   });
 
-  it("вне прода: без флага secure", () => {
-    vi.stubEnv("NODE_ENV", "development");
+  it("по HTTP: без флага secure (кука сохраняется и на IP)", () => {
+    vi.stubEnv("APP_URL", "http://localhost:3000");
 
     expect(sessionCookieOptions().secure).toBe(false);
   });
