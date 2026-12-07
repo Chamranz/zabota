@@ -11,11 +11,16 @@ import {
   verifyOtpCode,
 } from "./otp";
 import {
+  SESSION_ABSOLUTE_MAX_DAYS,
+  SESSION_SLIDING_DAYS,
   generateSessionToken,
   hashSessionToken,
+  initialSessionExpiresAt,
   isSessionExpired,
-  sessionExpiresAt,
+  shouldRenewSession,
+  slidingSessionExpiresAt,
 } from "./token";
+import { LOGIN_PATH, isLoginEntryPath } from "./routes";
 
 const SECRET = "test-secret-for-otp-hashing";
 
@@ -60,6 +65,8 @@ describe("OTP", () => {
 });
 
 describe("сессионные токены", () => {
+  const DAY_MS = 24 * 60 * 60_000;
+
   it("генерирует разные токены", () => {
     const tokens = new Set(Array.from({ length: 20 }, () => generateSessionToken()));
     expect(tokens.size).toBe(20);
@@ -71,11 +78,46 @@ describe("сессионные токены", () => {
     expect(hashSessionToken(token)).not.toBe(hashSessionToken(generateSessionToken()));
   });
 
-  it("считает срок жизни сессии", () => {
+  it("при создании задаёт окно неактивности", () => {
     const now = new Date("2026-11-29T12:00:00Z");
-    expect(isSessionExpired(sessionExpiresAt(now), now)).toBe(false);
-    expect(isSessionExpired(sessionExpiresAt(now, 1), new Date(now.getTime() + 86_400_000))).toBe(
-      true,
+    expect(initialSessionExpiresAt(now).getTime()).toBe(
+      now.getTime() + SESSION_SLIDING_DAYS * DAY_MS,
     );
+  });
+
+  it("скользящее окно продлевает активную сессию", () => {
+    const createdAt = new Date("2026-01-01T00:00:00Z");
+    const activeNow = new Date("2026-02-01T00:00:00Z");
+    expect(slidingSessionExpiresAt(createdAt, activeNow).getTime()).toBe(
+      activeNow.getTime() + SESSION_SLIDING_DAYS * DAY_MS,
+    );
+  });
+
+  it("скользящее окно не превышает абсолютный потолок", () => {
+    const createdAt = new Date("2026-01-01T00:00:00Z");
+    const lateNow = new Date("2027-06-01T00:00:00Z");
+    expect(slidingSessionExpiresAt(createdAt, lateNow).getTime()).toBe(
+      createdAt.getTime() + SESSION_ABSOLUTE_MAX_DAYS * DAY_MS,
+    );
+  });
+
+  it("считает истечение по сроку", () => {
+    const now = new Date("2026-11-29T12:00:00Z");
+    expect(isSessionExpired(new Date(now.getTime() + 1_000), now)).toBe(false);
+    expect(isSessionExpired(now, now)).toBe(true);
+  });
+
+  it("продлевает только при заметном приросте срока", () => {
+    const base = new Date("2026-11-29T12:00:00Z");
+    expect(shouldRenewSession(base, new Date(base.getTime() + 2 * DAY_MS))).toBe(true);
+    expect(shouldRenewSession(base, new Date(base.getTime() + 60_000))).toBe(false);
+  });
+});
+
+describe("точка входа логина", () => {
+  it("распознаёт страницу ввода почты", () => {
+    expect(isLoginEntryPath(LOGIN_PATH)).toBe(true);
+    expect(isLoginEntryPath("/login/verify")).toBe(false);
+    expect(isLoginEntryPath("/profile")).toBe(false);
   });
 });

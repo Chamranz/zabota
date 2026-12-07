@@ -12,8 +12,10 @@ import {
 import {
   generateSessionToken,
   hashSessionToken,
+  initialSessionExpiresAt,
   isSessionExpired,
-  sessionExpiresAt,
+  shouldRenewSession,
+  slidingSessionExpiresAt,
 } from "@/core/auth/token";
 import { prisma } from "@/db/prisma";
 import { getEnv } from "../env";
@@ -121,7 +123,7 @@ export async function verifyLoginCode(
       data: {
         userId: user.id,
         tokenHash: hashSessionToken(token),
-        expiresAt: sessionExpiresAt(now),
+        expiresAt: initialSessionExpiresAt(now),
       },
     }),
   ]);
@@ -136,10 +138,32 @@ export async function getSessionUser(token: string) {
   });
 
   if (!session) return null;
-  if (isSessionExpired(session.expiresAt)) return null;
+
+  const now = new Date();
+  if (isSessionExpired(session.expiresAt, now)) return null;
   if (session.user.deletedAt) return null;
 
+  await renewSessionIfNeeded(session.id, session.createdAt, session.expiresAt, now);
+
   return session.user;
+}
+
+/**
+ * Скользящее продление: активность отодвигает срок в пределах абсолютного
+ * потолка. Пишем в БД только при заметном приросте, чтобы не нагружать её
+ * на каждый запрос.
+ */
+async function renewSessionIfNeeded(
+  sessionId: string,
+  createdAt: Date,
+  expiresAt: Date,
+  now: Date,
+): Promise<void> {
+  const next = slidingSessionExpiresAt(createdAt, now);
+
+  if (!shouldRenewSession(expiresAt, next)) return;
+
+  await prisma.session.update({ where: { id: sessionId }, data: { expiresAt: next } });
 }
 
 export async function revokeSession(token: string): Promise<void> {
