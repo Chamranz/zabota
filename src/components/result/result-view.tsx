@@ -28,10 +28,10 @@ function phoneHref(phone: string): string {
 
 export function ResultView({ view }: { view: PersonalResultView }) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">{RESULT_TEXTS.eyebrow}</p>
-        <h1 className="text-3xl">{RESULT_TEXTS.title}</h1>
+        <h1 className="text-4xl">{RESULT_TEXTS.title}</h1>
         <p className="text-sm text-brand-indigo/70">
           {view.isLeaderSelf ? RESULT_TEXTS.leaderHint : RESULT_TEXTS.memberHint}
         </p>

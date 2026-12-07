@@ -1,14 +1,21 @@
-import { BrandMark } from "./brand-mark";
+import Image from "next/image";
 
 /**
- * Основной логотип: название слева и круговой знак справа.
- * Точка — часть логотипа.
+ * Основной логотип «Забота.» — словесный знак с градиентным росчерком на «З»
+ * и оранжевой точкой на конце (из брендбука). Рендерится изображением, чтобы
+ * сохранить фирменный рисунок надписи; масштабируется по высоте.
  */
-export function Logo({ size = 30, className }: { size?: number; className?: string }) {
+export function Logo({ height = 30, className }: { height?: number; className?: string }) {
+  const width = Math.round(height * (644 / 163));
+
   return (
-    <span className={`inline-flex items-center gap-2 ${className ?? ""}`}>
-      <span className="text-xl font-semibold tracking-tight text-brand-indigo">Забота.</span>
-      <BrandMark size={size} />
-    </span>
+    <Image
+      src="/brand/logo.png"
+      alt="Забота."
+      width={width}
+      height={height}
+      priority
+      className={className}
+    />
   );
 }

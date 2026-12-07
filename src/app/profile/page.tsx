@@ -57,10 +57,10 @@ export default async function ProfilePage() {
     : "bg-status-yellow/10 text-status-yellow";
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
       <header className="flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">Профиль</p>
-        <h1 className="text-3xl">Твой аккаунт</h1>
+        <h1 className="text-4xl">Твой аккаунт</h1>
       </header>
 
       <section className="rounded-lg bg-brand-surface p-6 shadow-[var(--shadow-card)]">

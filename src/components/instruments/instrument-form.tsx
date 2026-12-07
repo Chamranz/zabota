@@ -93,10 +93,10 @@ export function InstrumentForm({ state }: { state: InstrumentAttemptState }) {
 
   if (!question) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-10">
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
         <header className="flex flex-col gap-2">
           <p className="text-sm text-brand-indigo/60">{INSTRUMENT_TEXTS.attemptEyebrow}</p>
-          <h1 className="text-3xl">{INSTRUMENT_TEXTS.attemptUnavailable}</h1>
+          <h1 className="text-4xl">{INSTRUMENT_TEXTS.attemptUnavailable}</h1>
         </header>
         <section className="rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
           <p className="text-base text-brand-indigo/80">
@@ -111,7 +111,7 @@ export function InstrumentForm({ state }: { state: InstrumentAttemptState }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-3">
         <p className="text-sm text-brand-indigo/60">
           {INSTRUMENT_TEXTS.attemptEyebrow}

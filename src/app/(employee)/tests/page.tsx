@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandIcon, BrandIllustration } from "@/components/brand/brand-image";
 import { INSTRUMENT_TEXTS } from "@/content/instruments/texts";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getInstrumentCatalog } from "@/server/instruments/service";
@@ -25,10 +26,10 @@ export default async function TestsPage() {
   const result = await getInstrumentCatalog(user.id);
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
       <header className="flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">{INSTRUMENT_TEXTS.catalogEyebrow}</p>
-        <h1 className="text-3xl">{INSTRUMENT_TEXTS.catalogTitle}</h1>
+        <h1 className="text-4xl">{INSTRUMENT_TEXTS.catalogTitle}</h1>
         <p className="text-base text-brand-indigo/80">{INSTRUMENT_TEXTS.catalogIntro}</p>
       </header>
 
@@ -40,7 +41,8 @@ export default async function TestsPage() {
           </Link>
         </section>
       ) : result.data.length === 0 ? (
-        <section className="rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <section className="flex flex-col items-center gap-4 rounded-2xl bg-brand-surface p-8 text-center shadow-[var(--shadow-card)]">
+          <BrandIllustration name="empty-owl" size={150} />
           <p className="text-base text-brand-indigo/80">{INSTRUMENT_TEXTS.catalogEmpty}</p>
         </section>
       ) : (
@@ -55,6 +57,11 @@ export default async function TestsPage() {
               : item.status === "IN_PROGRESS"
                 ? INSTRUMENT_TEXTS.continueCta
                 : INSTRUMENT_TEXTS.startCta;
+            const ctaIcon = canOpenResult
+              ? "chart"
+              : item.status === "IN_PROGRESS"
+                ? "arrow-right"
+                : "play";
 
             return (
               <li key={item.key}>
@@ -94,8 +101,9 @@ export default async function TestsPage() {
 
                   <Link
                     href={href}
-                    className="mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
+                    className="mt-1 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
                   >
+                    <BrandIcon name={ctaIcon} size={20} />
                     {cta}
                   </Link>
                 </section>

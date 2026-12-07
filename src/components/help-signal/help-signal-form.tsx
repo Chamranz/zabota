@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { BrandIcon } from "@/components/brand/brand-image";
 import { HELP_REASON_LABELS, HELP_SIGNAL_TEXTS } from "@/content/help-signal";
 import {
   HELP_REASON_KEYS,
@@ -11,7 +12,7 @@ import {
 import { sendHelpSignalAction } from "@/server/help-signal/actions";
 
 const primaryButtonStyles =
-  "inline-flex min-h-11 items-center justify-center rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface disabled:opacity-60";
 const secondaryButtonStyles =
   "inline-flex min-h-11 items-center justify-center rounded-md border border-brand-indigo/20 bg-brand-surface px-5 py-3 text-base font-medium text-brand-indigo";
 
@@ -160,6 +161,7 @@ export function HelpSignalForm({ current }: { current: MyHelpSignalView }) {
           disabled={pending}
           className={primaryButtonStyles}
         >
+          <BrandIcon name="hand-heart" size={20} />
           {HELP_SIGNAL_TEXTS.formSubmit}
         </button>
         <Link href="/result" className={secondaryButtonStyles}>

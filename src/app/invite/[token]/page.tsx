@@ -31,10 +31,10 @@ export default async function InvitePage({
 
   if (invite.status === "INVALID") {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
         <header className="flex flex-col gap-2">
           <p className="text-sm text-brand-indigo/60">Экран 1 · Приглашение</p>
-          <h1 className="text-3xl">Ссылка не найдена</h1>
+          <h1 className="text-4xl">Ссылка не найдена</h1>
         </header>
 
         <p role="alert" className="rounded-md bg-status-red/10 px-4 py-3 text-sm text-status-red">
@@ -50,10 +50,10 @@ export default async function InvitePage({
 
   if (invite.status === "EXPIRED" || invite.status === "REVOKED") {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
         <header className="flex flex-col gap-2">
           <p className="text-sm text-brand-indigo/60">Экран 1 · Приглашение</p>
-          <h1 className="text-3xl">Приглашение недействительно</h1>
+          <h1 className="text-4xl">Приглашение недействительно</h1>
           <p className="text-base text-brand-indigo/80">
             Команда: {invite.teamName ?? "неизвестна"}.
           </p>
@@ -71,10 +71,10 @@ export default async function InvitePage({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
       <header className="flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">Экран 1 · Приглашение</p>
-        <h1 className="text-3xl">Тебя пригласили в команду «{invite.teamName}»</h1>
+        <h1 className="text-4xl">Тебя пригласили в команду «{invite.teamName}»</h1>
         <p className="text-base text-brand-indigo/80">
           Сервис «Забота.» помогает команде замечать, как меняется состояние, и вовремя
           поддерживать друг друга. Участие добровольное.

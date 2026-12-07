@@ -93,10 +93,10 @@ export function SurveyForm({ state }: { state: SurveyState }) {
 
   if (submitted) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-10">
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
         <header className="flex flex-col gap-2">
           <p className="text-sm text-brand-indigo/60">Экран 3 · Опрос</p>
-          <h1 className="text-3xl">Ответы отправлены</h1>
+          <h1 className="text-4xl">Ответы отправлены</h1>
         </header>
 
         <section className="rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
@@ -119,10 +119,10 @@ export function SurveyForm({ state }: { state: SurveyState }) {
 
   if (!windowOpen) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-10">
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
         <header className="flex flex-col gap-2">
           <p className="text-sm text-brand-indigo/60">Экран 3 · Опрос</p>
-          <h1 className="text-3xl">Окно опроса закрыто</h1>
+          <h1 className="text-4xl">Окно опроса закрыто</h1>
         </header>
 
         <section className="rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
@@ -140,8 +140,8 @@ export function SurveyForm({ state }: { state: SurveyState }) {
 
   if (!question) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-10">
-        <h1 className="text-3xl">Вопросы не найдены</h1>
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
+        <h1 className="text-4xl">Вопросы не найдены</h1>
         <p className="text-base text-brand-indigo/80">
           Похоже, шаблон опроса не заполнен. Сообщи руководителю.
         </p>
@@ -150,7 +150,7 @@ export function SurveyForm({ state }: { state: SurveyState }) {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-12">
       <header className="flex flex-col gap-3">
         <p className="text-sm text-brand-indigo/60">
           {state.isLeaderSelf ? "Анкета руководителя" : "Пульс-опрос"} · окно 3 рабочих дня

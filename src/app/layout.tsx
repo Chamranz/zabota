@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { AppHeader } from "@/components/brand/app-header";
 import { golosText, manrope } from "./fonts";
 import "./globals.css";
 
@@ -23,7 +24,10 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ru" className={`${manrope.variable} ${golosText.variable}`}>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="flex min-h-dvh flex-col antialiased">
+        <AppHeader />
+        {children}
+      </body>
     </html>
   );
 }

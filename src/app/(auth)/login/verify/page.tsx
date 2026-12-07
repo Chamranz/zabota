@@ -19,12 +19,9 @@ export default async function VerifyPage({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-16">
       <header className="flex flex-col gap-2">
-        <Link href="/login" className="text-sm text-brand-indigo/60">
-          Забота.
-        </Link>
-        <h1 className="text-3xl">Введи код</h1>
+        <h1 className="text-4xl">Введи код</h1>
         <p className="text-base text-brand-indigo/80">
           Письмо отправлено на <span className="font-medium">{email}</span>. Код действует 10 минут.
         </p>

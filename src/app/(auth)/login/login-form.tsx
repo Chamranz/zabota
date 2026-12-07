@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { BrandIcon } from "@/components/brand/brand-image";
 import { requestCodeAction } from "../actions";
 import { initialAuthState } from "../auth-state";
 
@@ -32,8 +33,9 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="min-h-11 rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface disabled:opacity-60"
+        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface disabled:opacity-60"
       >
+        <BrandIcon name="mail" size={20} />
         {isPending ? "Отправляем код…" : "Получить код"}
       </button>
 
