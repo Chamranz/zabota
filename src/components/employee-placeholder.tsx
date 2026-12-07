@@ -19,7 +19,7 @@ export function EmployeePlaceholder({
       </header>
 
       <section className="flex flex-col items-center gap-4 rounded-2xl bg-brand-surface p-8 text-center shadow-[var(--shadow-card)]">
-        <BrandIllustration name="empty-otter" size={150} />
+        <BrandIllustration name="empty-otter" size={180} />
         <p className="text-base">
           Экран появится в следующих задачах. Сейчас важно, что без согласия он
           недоступен.

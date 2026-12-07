@@ -51,7 +51,7 @@ export async function AppHeader() {
           aria-label="Забота. — на главную"
           className="inline-flex w-fit items-center"
         >
-          <Logo height={30} />
+          <Logo height={32} />
         </Link>
 
         {items.length > 0 ? <MainNav items={items} /> : null}
@@ -60,9 +60,9 @@ export async function AppHeader() {
           <form action={logoutAction} className="ml-auto">
             <button
               type="submit"
-              className="inline-flex min-h-9 items-center gap-2 whitespace-nowrap rounded-lg border border-brand-indigo/20 bg-brand-surface px-3 py-1.5 text-sm font-medium text-brand-indigo hover:bg-brand-indigo/5"
+              className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg border border-brand-indigo/20 bg-brand-surface px-3 py-1.5 text-sm font-medium text-brand-indigo hover:bg-brand-indigo/5"
             >
-              <BrandIcon name="logout" size={18} />
+              <BrandIcon name="logout" size={20} />
               Выйти
             </button>
           </form>

@@ -53,7 +53,7 @@ export function CreateTeamForm({ themes }: { themes: AliasThemeOption[] }) {
               <BrandAvatar
                 kind={themeAvatar(theme.title).kind}
                 name={themeAvatar(theme.title).name}
-                size={48}
+                size={64}
               />
               <span className="text-base font-medium">{theme.title}</span>
               <span className="text-sm text-brand-indigo/70">

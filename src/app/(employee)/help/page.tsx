@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandBackdrop } from "@/components/brand/brand-backdrop";
+import { HumanScene } from "@/components/brand/human-illustration";
 import { HelpSignalForm } from "@/components/help-signal/help-signal-form";
 import { HELP_SIGNAL_TEXTS } from "@/content/help-signal";
 import { getActorContext } from "@/server/auth/actor";
@@ -35,12 +37,26 @@ export default async function HelpPage() {
   const signal = await getMyHelpSignal(user.id);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-12">
-      <header className="flex flex-col gap-2">
+    <main className="relative mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-12">
+      <BrandBackdrop
+        idPrefix="help-backdrop"
+        className="-inset-x-4 -top-8 h-72"
+        showMotifs={false}
+      />
+
+      <header className="relative flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">{HELP_SIGNAL_TEXTS.eyebrow}</p>
         <h1 className="text-4xl">{HELP_SIGNAL_TEXTS.title}</h1>
-        <p className="text-base text-brand-indigo/80">{HELP_SIGNAL_TEXTS.intro}</p>
+        <p className="max-w-xl text-base text-brand-indigo/80">{HELP_SIGNAL_TEXTS.intro}</p>
       </header>
+
+      <section className="animate-rise rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <HumanScene
+          scene="support"
+          title="Подсказка, как начать разговор и предложить поддержку"
+          className="mx-auto h-48 w-full max-w-sm"
+        />
+      </section>
 
       {signal.status !== "NONE" ? (
         <section

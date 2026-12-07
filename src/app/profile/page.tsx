@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandBackdrop } from "@/components/brand/brand-backdrop";
 import { BrandAvatar } from "@/components/brand/brand-image";
+import { HumanScene } from "@/components/brand/human-illustration";
 import { DeleteAccountForm } from "@/components/consent/delete-account-form";
 import { RevokeConsentForm } from "@/components/consent/revoke-consent-form";
 import { NotificationSettingsForm } from "@/components/notifications/notification-settings-form";
@@ -62,15 +64,21 @@ export default async function ProfilePage() {
     : "bg-status-yellow/10 text-status-yellow";
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
-      <header className="flex flex-col gap-2">
+    <main className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
+      <BrandBackdrop
+        idPrefix="profile-backdrop"
+        className="-inset-x-4 -top-8 h-72"
+        showMotifs={false}
+      />
+
+      <header className="relative flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">Профиль</p>
         <h1 className="text-4xl">Твой аккаунт</h1>
       </header>
 
       {indicator.pending ? <SurveyBanner cycleId={indicator.cycleId} /> : null}
 
-      <section className="rounded-lg bg-brand-surface p-6 shadow-[var(--shadow-card)]">
+      <section className="animate-rise rounded-2xl bg-brand-surface p-6 shadow-[var(--shadow-card)]">
         <dl className="flex flex-col gap-4 text-base">
           <div className="flex flex-col gap-1">
             <dt className="text-sm text-brand-indigo/60">Почта</dt>
@@ -105,7 +113,7 @@ export default async function ProfilePage() {
         </form>
       </section>
 
-      <section className="rounded-lg bg-brand-surface p-6 shadow-[var(--shadow-card)]">
+      <section className="animate-rise rounded-2xl bg-brand-surface p-6 shadow-[var(--shadow-card)]">
         <h2 className="text-xl">Моя команда</h2>
 
         {team ? (
@@ -127,7 +135,7 @@ export default async function ProfilePage() {
                       kind={aliasAvatar(team.aliasLabel).kind}
                       name={aliasAvatar(team.aliasLabel).name}
                       alt={team.aliasLabel}
-                      size={32}
+                      size={48}
                     />
                   ) : null}
                   <span>{team.aliasLabel ?? "Пока не назначен"}</span>
@@ -141,18 +149,26 @@ export default async function ProfilePage() {
 
           </div>
         ) : (
-          <div className="mt-4 flex flex-col gap-3 text-base">
+          <div className="mt-4 flex flex-col items-center gap-3 text-center text-base">
+            <HumanScene
+              scene="team"
+              title="Пригласи коллег и соберите команду"
+              className="h-44 w-full max-w-xs"
+            />
             <p className="text-brand-indigo/80">
               Ты пока не в команде. Создай свою или попроси у руководителя ссылку-приглашение.
             </p>
-            <Link href="/team/new" className="underline">
+            <Link
+              href="/team/new"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
+            >
               Создать команду
             </Link>
           </div>
         )}
       </section>
 
-      <section className="rounded-lg bg-brand-surface p-6 shadow-[var(--shadow-card)]">
+      <section className="animate-rise rounded-2xl bg-brand-surface p-6 shadow-[var(--shadow-card)]">
         <h2 className="text-xl">Уведомления</h2>
         <p className="mt-1 text-sm text-brand-indigo/70">
           Короткие напоминания о новом опросе, смене состояния команды и запросах помощи.
@@ -174,7 +190,7 @@ export default async function ProfilePage() {
 
       <VisibilityMatrix />
 
-      <section className="rounded-lg bg-brand-surface p-6 shadow-[var(--shadow-card)]">
+      <section className="animate-rise rounded-2xl bg-brand-surface p-6 shadow-[var(--shadow-card)]">
         <h2 className="text-xl">Управление данными</h2>
 
         {access.allowed ? (

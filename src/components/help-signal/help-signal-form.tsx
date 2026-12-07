@@ -161,7 +161,7 @@ export function HelpSignalForm({ current }: { current: MyHelpSignalView }) {
           disabled={pending}
           className={primaryButtonStyles}
         >
-          <BrandIcon name="hand-heart" size={20} />
+          <BrandIcon name="hand-heart" size={24} />
           {HELP_SIGNAL_TEXTS.formSubmit}
         </button>
         <Link href="/result" className={secondaryButtonStyles}>

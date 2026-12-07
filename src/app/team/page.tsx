@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BrandAvatar } from "@/components/brand/brand-image";
+import { BrandBackdrop } from "@/components/brand/brand-backdrop";
+import { BrandAvatar, BrandIcon } from "@/components/brand/brand-image";
 import { RestartCycleButton } from "@/components/survey/restart-cycle-button";
 import { StartCycleButton } from "@/components/survey/start-cycle-button";
 import { InviteControls } from "@/components/team/invite-controls";
@@ -27,6 +28,12 @@ const memberStatusLabels: Record<MembershipState, string> = {
   ACTIVE: "В команде",
   INVITED: "Приглашение не принято",
   REVOKED: "Участие отозвано",
+};
+
+const memberStatusTones: Record<MembershipState, string> = {
+  ACTIVE: "bg-brand-blue/15 text-brand-indigo",
+  INVITED: "bg-brand-violet/15 text-brand-indigo",
+  REVOKED: "bg-brand-indigo/10 text-brand-indigo/60",
 };
 
 const cycleStatusLabels = {
@@ -70,15 +77,21 @@ export default async function TeamPage() {
     : "bg-status-yellow/10 text-status-yellow";
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
-      <header className="flex flex-col gap-2">
+    <main className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
+      <BrandBackdrop
+        idPrefix="team-backdrop"
+        className="-inset-x-4 -top-8 h-72"
+        showMotifs={false}
+      />
+
+      <header className="relative flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">Экран 7 · Команда</p>
         <h1 className="text-4xl">{overview.teamName}</h1>
         <p className="flex items-center gap-2 text-base text-brand-indigo/80">
           <BrandAvatar
             kind={themeAvatar(overview.aliasThemeTitle).kind}
             name={themeAvatar(overview.aliasThemeTitle).name}
-            size={24}
+            size={32}
           />
           Набор псевдонимов: {overview.aliasThemeTitle ?? "не выбран"} ·{" "}
           {frequencyLabels[overview.frequency]}
@@ -161,7 +174,7 @@ export default async function TeamPage() {
         </p>
       </section>
 
-      <section className="rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+      <section className="rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]">
         <h2 className="text-xl">Участники под псевдонимами</h2>
         <p className="mt-2 text-sm text-brand-indigo/70">
           Руководитель видит только псевдонимы и статусы. Почта и имена сюда не попадают.
@@ -170,25 +183,34 @@ export default async function TeamPage() {
         {overview.members.length === 0 ? (
           <p className="mt-4 text-base">Пока никто не принял приглашение.</p>
         ) : (
-          <ul className="mt-4 flex flex-col gap-3">
+          <ul className="mt-5 grid gap-4 sm:grid-cols-2">
             {overview.members.map((member, index) => (
               <li
                 key={`${member.aliasLabel ?? "member"}-${index}`}
-                className="flex items-center justify-between gap-3 rounded-md border border-brand-indigo/10 px-4 py-3"
+                className="animate-rise flex items-center gap-4 rounded-2xl border border-brand-indigo/10 bg-brand-indigo/[0.03] p-4 transition-transform hover:-translate-y-0.5"
+                style={{ animationDelay: `${index * 50}ms` }}
               >
-                <span className="flex items-center gap-2 text-base font-medium">
+                <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-brand-blue/15">
                   {member.aliasLabel ? (
                     <BrandAvatar
                       kind={aliasAvatar(member.aliasLabel).kind}
                       name={aliasAvatar(member.aliasLabel).name}
                       alt={member.aliasLabel}
-                      size={28}
+                      size={56}
                     />
-                  ) : null}
-                  <span>{member.aliasLabel ?? "Псевдоним не назначен"}</span>
+                  ) : (
+                    <BrandIcon name="user" size={28} />
+                  )}
                 </span>
-                <span className="text-sm text-brand-indigo/70">
-                  {memberStatusLabels[member.status]}
+                <span className="flex min-w-0 flex-col gap-1.5">
+                  <span className="truncate text-lg font-medium">
+                    {member.aliasLabel ?? "Псевдоним не назначен"}
+                  </span>
+                  <span
+                    className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-medium ${memberStatusTones[member.status]}`}
+                  >
+                    {memberStatusLabels[member.status]}
+                  </span>
                 </span>
               </li>
             ))}

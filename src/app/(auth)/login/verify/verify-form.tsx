@@ -39,7 +39,7 @@ export function VerifyForm({ email }: { email: string }) {
         disabled={isPending}
         className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface disabled:opacity-60"
       >
-        <BrandIcon name="check" size={20} />
+        <BrandIcon name="check" size={24} />
         {isPending ? "Проверяем…" : "Войти"}
       </button>
     </form>

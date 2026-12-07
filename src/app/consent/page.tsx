@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandBackdrop } from "@/components/brand/brand-backdrop";
 import { GrantConsentForm } from "@/components/consent/grant-consent-form";
 import {
   CONSENT_EFFECTIVE_DATE,
@@ -34,8 +35,14 @@ export default async function ConsentPage() {
   const docHash = hashConsentDocument(CONSENT_TEXT);
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
-      <header className="flex flex-col gap-2">
+    <main className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
+      <BrandBackdrop
+        idPrefix="consent-backdrop"
+        className="-inset-x-4 -top-8 h-72"
+        showMotifs={false}
+      />
+
+      <header className="relative flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">Экран 2 · Согласие</p>
         <h1 className="text-4xl">Согласие на обработку данных</h1>
         <p className="text-sm text-brand-indigo/70">
@@ -63,7 +70,7 @@ export default async function ConsentPage() {
         </section>
       )}
 
-      <article className="flex flex-col gap-6 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+      <article className="animate-rise flex flex-col gap-6 rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]">
         {CONSENT_SECTIONS.map((section) => (
           <section key={section.heading} className="flex flex-col gap-2">
             <h2 className="text-lg">{section.heading}</h2>

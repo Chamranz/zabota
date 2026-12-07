@@ -10,7 +10,7 @@ import Image from "next/image";
 export function BrandAnimal({
   name,
   alt = "",
-  size = 56,
+  size = 64,
   className,
 }: {
   name: string;
@@ -34,7 +34,7 @@ export function BrandAvatar({
   kind,
   name,
   alt = "",
-  size = 40,
+  size = 48,
   className,
 }: {
   kind: "animal" | "nature" | "space";
@@ -60,7 +60,7 @@ export function BrandAvatar({
 export function BrandIcon({
   name,
   alt = "",
-  size = 24,
+  size = 28,
   className,
 }: {
   name: string;
@@ -83,7 +83,7 @@ export function BrandIcon({
 export function BrandIllustration({
   name,
   alt = "",
-  size = 160,
+  size = 180,
   className,
 }: {
   name: string;

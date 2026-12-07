@@ -35,7 +35,7 @@ export function LoginForm() {
         disabled={isPending}
         className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface disabled:opacity-60"
       >
-        <BrandIcon name="mail" size={20} />
+        <BrandIcon name="mail" size={24} />
         {isPending ? "Отправляем код…" : "Получить код"}
       </button>
 

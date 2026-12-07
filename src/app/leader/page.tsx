@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandBackdrop } from "@/components/brand/brand-backdrop";
 import { BrandAvatar } from "@/components/brand/brand-image";
 import { LeaderHelpSignals } from "@/components/help-signal/leader-help-signals";
 import { LeaderSteps } from "@/components/leader/leader-steps";
@@ -83,7 +84,7 @@ function RoleMapSection({ view }: { view: TeamRoleMapView | null }) {
                     kind={aliasAvatar(profile.aliasLabel).kind}
                     name={aliasAvatar(profile.aliasLabel).name}
                     alt={profile.aliasLabel}
-                    size={28}
+                    size={44}
                   />
                   <span>{profile.aliasLabel}</span>
                 </span>
@@ -167,8 +168,14 @@ export default async function LeaderPage() {
 
   if (!dashboard) {
     return (
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
-        <header className="flex flex-col gap-2">
+      <main className="relative mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
+        <BrandBackdrop
+          idPrefix="leader-backdrop-empty"
+          className="-inset-x-4 -top-8 h-72"
+          showMotifs={false}
+        />
+
+        <header className="relative flex flex-col gap-2">
           <p className="text-sm text-brand-indigo/60">{LEADER_TEXTS.eyebrow}</p>
           <h1 className="text-4xl">{LEADER_TEXTS.title}</h1>
         </header>
@@ -192,8 +199,14 @@ export default async function LeaderPage() {
   const { traffic, leaderRating, ownState } = dashboard;
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
-      <header className="flex flex-col gap-2">
+    <main className="relative mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
+      <BrandBackdrop
+        idPrefix="leader-backdrop"
+        className="-inset-x-4 -top-8 h-72"
+        showMotifs={false}
+      />
+
+      <header className="relative flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">{LEADER_TEXTS.eyebrow}</p>
         <h1 className="text-4xl">{LEADER_TEXTS.title}</h1>
         <p className="text-sm text-brand-indigo/70">{LEADER_TEXTS.subtitle}</p>
@@ -210,7 +223,7 @@ export default async function LeaderPage() {
 
       <section
         aria-labelledby="team-traffic"
-        className="flex flex-col gap-4 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]"
+        className="animate-rise flex flex-col gap-4 rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]"
       >
         <h2 id="team-traffic" className="text-xl">
           {LEADER_TEXTS.trafficTitle}

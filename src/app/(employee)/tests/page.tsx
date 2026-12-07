@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandBackdrop } from "@/components/brand/brand-backdrop";
 import { BrandIcon, BrandIllustration } from "@/components/brand/brand-image";
 import { INSTRUMENT_TEXTS } from "@/content/instruments/texts";
 import { getCurrentUser } from "@/server/auth/current-user";
@@ -26,8 +27,14 @@ export default async function TestsPage() {
   const result = await getInstrumentCatalog(user.id);
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
-      <header className="flex flex-col gap-2">
+    <main className="relative mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-14">
+      <BrandBackdrop
+        idPrefix="tests-backdrop"
+        className="-inset-x-4 -top-8 h-72"
+        showMotifs={false}
+      />
+
+      <header className="relative flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">{INSTRUMENT_TEXTS.catalogEyebrow}</p>
         <h1 className="text-4xl">{INSTRUMENT_TEXTS.catalogTitle}</h1>
         <p className="text-base text-brand-indigo/80">{INSTRUMENT_TEXTS.catalogIntro}</p>
@@ -42,7 +49,7 @@ export default async function TestsPage() {
         </section>
       ) : result.data.length === 0 ? (
         <section className="flex flex-col items-center gap-4 rounded-2xl bg-brand-surface p-8 text-center shadow-[var(--shadow-card)]">
-          <BrandIllustration name="empty-owl" size={150} />
+          <BrandIllustration name="empty-owl" size={180} />
           <p className="text-base text-brand-indigo/80">{INSTRUMENT_TEXTS.catalogEmpty}</p>
         </section>
       ) : (
@@ -65,7 +72,7 @@ export default async function TestsPage() {
 
             return (
               <li key={item.key}>
-                <section className="flex flex-col gap-3 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+                <section className="animate-rise flex flex-col gap-3 rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-xl">{item.title}</h2>
                     {item.leaderOnly ? (
@@ -103,7 +110,7 @@ export default async function TestsPage() {
                     href={href}
                     className="mt-1 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
                   >
-                    <BrandIcon name={ctaIcon} size={20} />
+                    <BrandIcon name={ctaIcon} size={24} />
                     {cta}
                   </Link>
                 </section>

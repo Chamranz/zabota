@@ -12,7 +12,7 @@ export function SurveyBanner({ cycleId }: { cycleId: string | null }) {
       className="animate-rise flex flex-col gap-4 rounded-2xl border border-brand-orange/30 bg-brand-orange/10 p-5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex items-center gap-3">
-        <BrandIcon name="play" size={40} />
+        <BrandIcon name="play" size={48} />
         <div>
           <h2 id="survey-banner" className="text-lg">
             Идёт опрос команды
