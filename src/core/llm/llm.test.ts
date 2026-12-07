@@ -41,8 +41,8 @@ const practices: PracticeRecord[] = [
 ];
 
 describe("prompt version", () => {
-  it("текущая версия — v1", () => {
-    expect(PROMPT_VERSION).toBe("v1");
+  it("текущая версия — v2", () => {
+    expect(PROMPT_VERSION).toBe("v2");
   });
 });
 

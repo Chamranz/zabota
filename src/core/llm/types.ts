@@ -5,11 +5,15 @@ import type { Direction, TrafficColor } from "@/core/scoring/types";
  * Меняется только вместе с содержимым промпта; значение пишется в Recommendation
  * и LlmLog, чтобы можно было связать сохранённый текст с версией инструкций.
  */
-export const PROMPT_VERSION = "v1";
+export const PROMPT_VERSION = "v2";
 
 /** Сотруднику показываем 2–3 совета. */
 export const EMPLOYEE_ADVICE_MIN = 2;
 export const EMPLOYEE_ADVICE_MAX = 3;
+
+/** Карьерные советы по профилю теста: 2–3 штуки. */
+export const INSTRUMENT_ADVICE_MIN = 2;
+export const INSTRUMENT_ADVICE_MAX = 3;
 
 /** Руководителю — ровно три шага на неделю (ФТ-14). */
 export const LEADER_STEPS_COUNT = 3;
@@ -55,6 +59,31 @@ export interface LeaderStepsRequest {
   practiceIds: string[];
 }
 
+/** Ось профиля теста в запросе: код, нормализованный балл и бэнд. Без ПДн. */
+export interface LlmInstrumentAxis {
+  axis: string;
+  normalized: number;
+  band: string | null;
+}
+
+/**
+ * Запрос на карьерные советы по профилю теста. Whitelisted поля: оси (от
+ * сильной к слабой), необязательный цвет команды и id практик из библиотеки.
+ * Ни имён, ни ответов, ни свободного текста.
+ */
+export interface InstrumentAdviceRequest {
+  axes: LlmInstrumentAxis[];
+  teamColor: TrafficColor | null;
+  practiceKeys: string[];
+}
+
+/** Один карьерный совет по профилю теста. */
+export interface LlmInstrumentAdvice {
+  axis: string;
+  practiceKey: string;
+  text: string;
+}
+
 /**
  * Провайдер LLM за интерфейсом. Домен не знает вендора.
  * Метод возвращает сырой текст ответа модели: разбор и валидацию делает домен.
@@ -63,4 +92,5 @@ export interface LlmProvider {
   readonly name: string;
   generateEmployeeAdvice(request: EmployeeAdviceRequest): Promise<string>;
   generateLeaderSteps(request: LeaderStepsRequest): Promise<string>;
+  generateInstrumentAdvice(request: InstrumentAdviceRequest): Promise<string>;
 }

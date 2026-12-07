@@ -58,13 +58,14 @@ describe("правила инструментов", () => {
 
   it("selectBand использует включительные границы", () => {
     const bands: InstrumentBand[] = [
-      { axis: "openness", min: 1, max: 2.5, label: "низкий", text: "…" },
-      { axis: "openness", min: 2.5, max: 5, label: "высокий", text: "…" },
+      { axis: "openness", minScore: 0, maxScore: 39, label: "низкий", text: "…" },
+      { axis: "openness", minScore: 40, maxScore: 100, label: "высокий", text: "…" },
     ];
 
-    expect(selectBand(bands, "openness", 2.5)?.label).toBe("низкий");
-    expect(selectBand(bands, "openness", 3)?.label).toBe("высокий");
-    expect(selectBand(bands, "openness", 0)).toBeNull();
+    expect(selectBand(bands, "openness", 0)?.label).toBe("низкий");
+    expect(selectBand(bands, "openness", 39)?.label).toBe("низкий");
+    expect(selectBand(bands, "openness", 40)?.label).toBe("высокий");
+    expect(selectBand(bands, "openness", 101)).toBeNull();
   });
 
   it("isShareable зависит от видимости", () => {

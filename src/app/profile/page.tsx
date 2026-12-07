@@ -89,12 +89,20 @@ export default async function ProfilePage() {
         </div>
 
         {access.allowed ? (
-          <Link
-            href="/result"
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
-          >
-            Мой результат
-          </Link>
+          <div className="mt-6 flex flex-col gap-3">
+            <Link
+              href="/result"
+              className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
+            >
+              Мой результат
+            </Link>
+            <Link
+              href="/tests"
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-brand-indigo/20 bg-brand-surface px-5 py-3 text-base font-medium text-brand-indigo"
+            >
+              Тесты
+            </Link>
+          </div>
         ) : null}
 
         <form action={logoutAction} className="mt-6">

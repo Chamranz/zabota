@@ -6,6 +6,7 @@ export type Action =
   | "view:member_colors"
   | "view:leader_rating"
   | "view:help_signals"
+  | "view:team_roles"
   | "send:help_signal"
   | "manage:team"
   | "create:cycle"

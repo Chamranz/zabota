@@ -1,5 +1,6 @@
 import type {
   EmployeeAdviceRequest,
+  InstrumentAdviceRequest,
   LeaderStepsRequest,
   LlmProvider,
 } from "@/core/llm/types";
@@ -95,6 +96,11 @@ export class HttpChatProvider implements LlmProvider {
   generateLeaderSteps(request: LeaderStepsRequest): Promise<string> {
     const { prompt } = this.options;
     return this.complete(prompt.system, prompt.buildLeaderStepsUserPrompt(request));
+  }
+
+  generateInstrumentAdvice(request: InstrumentAdviceRequest): Promise<string> {
+    const { prompt } = this.options;
+    return this.complete(prompt.system, prompt.buildInstrumentAdviceUserPrompt(request));
   }
 
   private async complete(system: string, user: string): Promise<string> {

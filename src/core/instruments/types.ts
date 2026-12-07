@@ -54,13 +54,18 @@ export interface InstrumentDescriptor {
   leaderOnly?: boolean;
   /** true — периодический тест (климат), иначе разовый. */
   recurring?: boolean;
+  /** Периодичность периодического теста в месяцах (1 — раз в месяц, 3 — раз в квартал). */
+  recurringMonths?: number;
 }
 
-/** Диапазон интерпретации по оси; границы включительные. */
+/**
+ * Диапазон интерпретации по оси; границы включительные. Значения — в
+ * нормализованном проценте 0–100, как в контенте и в БД (`InstrumentInterpretation`).
+ */
 export interface InstrumentBand {
   axis: string;
-  min: number;
-  max: number;
+  minScore: number;
+  maxScore: number;
   label: string;
   text: string;
 }

@@ -1,12 +1,15 @@
 import type {
   EmployeeAdviceRequest,
+  InstrumentAdviceRequest,
   LeaderStepsRequest,
   LlmAdvice,
+  LlmInstrumentAdvice,
   LlmLeaderStep,
   LlmProvider,
 } from "@/core/llm/types";
 import {
   EMPLOYEE_ADVICE_MAX,
+  INSTRUMENT_ADVICE_MAX,
   LEADER_STEPS_COUNT,
 } from "@/core/llm/types";
 
@@ -34,6 +37,27 @@ function fakeAdvice(request: EmployeeAdviceRequest): LlmAdvice[] {
       direction,
       practiceId,
       text: `Попробуй на этой неделе небольшой шаг по этому направлению: ${index + 1}.`,
+    });
+  }
+
+  return advice;
+}
+
+function fakeInstrumentAdvice(request: InstrumentAdviceRequest): LlmInstrumentAdvice[] {
+  const axes = request.axes.map((item) => item.axis);
+  const count = Math.min(request.practiceKeys.length, axes.length, INSTRUMENT_ADVICE_MAX);
+  const advice: LlmInstrumentAdvice[] = [];
+
+  for (let index = 0; index < count; index += 1) {
+    const axis = axes[index] ?? request.axes[0]?.axis;
+    const practiceKey = request.practiceKeys[index];
+
+    if (!axis || !practiceKey) break;
+
+    advice.push({
+      axis,
+      practiceKey,
+      text: `Попробуй применить эту сильную сторону в задаче на этой неделе: шаг ${index + 1}.`,
     });
   }
 
@@ -87,5 +111,23 @@ export class FakeProvider implements LlmProvider {
     }
 
     return JSON.stringify({ steps: fakeSteps(request) });
+  }
+
+  async generateInstrumentAdvice(request: InstrumentAdviceRequest): Promise<string> {
+    if (this.mode === "error") {
+      throw new Error("FakeProvider: имитация сбоя провайдера");
+    }
+
+    if (this.mode === "invalid-json") {
+      return "{ advice: это не json ";
+    }
+
+    const advice = fakeInstrumentAdvice(request);
+
+    if (this.mode === "forbidden" && advice[0]) {
+      advice[0] = { ...advice[0], text: "Поставим диагноз и назначим лекарства." };
+    }
+
+    return JSON.stringify({ advice });
   }
 }

@@ -43,6 +43,7 @@ export const INSTRUMENT_CATALOG: readonly InstrumentDescriptor[] = [
     scale: { min: 1, max: 5 },
     axes: [{ key: "burnout", label: "Истощение" }],
     recurring: true,
+    recurringMonths: 1,
   },
   {
     key: "climate-justice",
@@ -57,6 +58,7 @@ export const INSTRUMENT_CATALOG: readonly InstrumentDescriptor[] = [
     scale: { min: 1, max: 5 },
     axes: [{ key: "justice", label: "Справедливость" }],
     recurring: true,
+    recurringMonths: 1,
   },
   {
     key: "climate-cohesion",
@@ -71,6 +73,7 @@ export const INSTRUMENT_CATALOG: readonly InstrumentDescriptor[] = [
     scale: { min: 1, max: 5 },
     axes: [{ key: "cohesion", label: "Сплочённость" }],
     recurring: true,
+    recurringMonths: 1,
   },
   {
     key: "leadership-style",
@@ -79,13 +82,14 @@ export const INSTRUMENT_CATALOG: readonly InstrumentDescriptor[] = [
     description:
       "Наша шкала стиля управления и ограничений. Проходит только руководитель; результат виден только ему.",
     version: "v1",
-    estimatedMinutes: 8,
+    estimatedMinutes: 10,
     visibility: "SELF",
     scoring: "MEAN",
     scale: { min: 1, max: 5 },
     axes: [
       { key: "direction", label: "Ориентация на задачу" },
       { key: "support", label: "Ориентация на людей" },
+      { key: "constraints", label: "Гибкость и ограничения" },
     ],
     leaderOnly: true,
   },

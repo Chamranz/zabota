@@ -4,13 +4,16 @@ import { redirect } from "next/navigation";
 import { LeaderHelpSignals } from "@/components/help-signal/leader-help-signals";
 import { LeaderSteps } from "@/components/leader/leader-steps";
 import { HELP_SIGNAL_TEXTS } from "@/content/help-signal";
+import { ROLE_MAP_TEXTS } from "@/content/instruments/texts";
 import { LEADER_TEXTS } from "@/content/leader";
 import { COLOR_LABELS, DIRECTION_LABELS } from "@/content/result";
 import type { LeaderHelpSignalView } from "@/core/help-signal/types";
+import type { TeamRoleMapView } from "@/core/instruments/leader-view";
 import type { TrafficColor } from "@/core/scoring/types";
 import { getActorContext } from "@/server/auth/actor";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getLeaderHelpSignals } from "@/server/help-signal/service";
+import { getLeaderRoleMap } from "@/server/instruments/service";
 import { getLeaderDashboard } from "@/server/leader/service";
 
 export const metadata: Metadata = {
@@ -54,6 +57,70 @@ function ColorBadge({ color }: { color: TrafficColor }) {
   );
 }
 
+function RoleMapSection({ view }: { view: TeamRoleMapView | null }) {
+  return (
+    <section
+      aria-labelledby="team-roles"
+      className="flex flex-col gap-3 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]"
+    >
+      <h2 id="team-roles" className="text-xl">
+        {ROLE_MAP_TEXTS.title}
+      </h2>
+      <p className="text-sm text-brand-indigo/70">{ROLE_MAP_TEXTS.hint}</p>
+
+      {view?.status === "OK" ? (
+        <>
+          <ul className="flex flex-col gap-2">
+            {view.profiles.map((profile) => (
+              <li
+                key={profile.aliasLabel}
+                className="flex items-center justify-between gap-3 rounded-md border border-brand-indigo/10 px-4 py-3"
+              >
+                <span className="text-base font-medium">
+                  {profile.emoji ? `${profile.emoji} ` : ""}
+                  {profile.aliasLabel}
+                </span>
+                <span className="text-sm text-brand-indigo/70">
+                  {profile.topAxisLabel} · {profile.topNormalized}%
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="flex flex-col gap-2">
+            <h3 className="text-base">{ROLE_MAP_TEXTS.distributionTitle}</h3>
+            <ul className="flex flex-col gap-1">
+              {view.distribution.map((item) => (
+                <li
+                  key={item.axis}
+                  className="flex items-center justify-between text-sm text-brand-indigo/80"
+                >
+                  <span>{item.label}</span>
+                  <span>{item.count}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <p className="text-sm text-brand-indigo/60">
+            {ROLE_MAP_TEXTS.sharedCountLabel}: {view.sharedCount}
+          </p>
+        </>
+      ) : (
+        <p className="text-base text-brand-indigo/70">
+          {view?.status === "INSUFFICIENT_DATA"
+            ? `${ROLE_MAP_TEXTS.insufficient.replace("{required}", String(view.required))} ${ROLE_MAP_TEXTS.sharedCountLabel}: ${view.sharedCount}`
+            : ROLE_MAP_TEXTS.unavailable}
+        </p>
+      )}
+
+      <Link href="/tests" className="text-base underline">
+        {ROLE_MAP_TEXTS.testsCta}
+      </Link>
+    </section>
+  );
+}
+
 function HelpSignalsSection({ signals }: { signals: LeaderHelpSignalView[] }) {
   return (
     <section aria-labelledby="help-signals" className="flex flex-col gap-3">
@@ -83,10 +150,13 @@ export default async function LeaderPage() {
     redirect("/profile");
   }
 
-  const [dashboard, signals] = await Promise.all([
+  const [dashboard, signals, roleMapResult] = await Promise.all([
     getLeaderDashboard(user.id),
     getLeaderHelpSignals(user.id),
+    getLeaderRoleMap(user.id),
   ]);
+
+  const roleMap = roleMapResult.ok ? roleMapResult.data : null;
 
   if (!dashboard) {
     return (
@@ -128,6 +198,8 @@ export default async function LeaderPage() {
       </header>
 
       <HelpSignalsSection signals={signals} />
+
+      <RoleMapSection view={roleMap} />
 
       <section
         aria-labelledby="team-traffic"

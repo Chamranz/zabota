@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PROMPT_VERSION } from "@/core/llm/types";
 import type { Direction } from "@/core/scoring/types";
 import { prisma } from "@/db/prisma";
 import { deleteExpiredLlmLogs } from "@/db/recommendation/repository";
@@ -208,7 +209,7 @@ describeDb("советы LLM на реальной БД", () => {
       for (const recommendation of recommendations) {
         expect(recommendation.practiceId).toBeTruthy();
         expect(recommendation.model).toBe("fake");
-        expect(recommendation.promptVersion).toBe("v1");
+        expect(recommendation.promptVersion).toBe(PROMPT_VERSION);
         expect(recommendation.ownerType).toBe("SUBMISSION");
         expect(recommendation.feedback).toBeNull();
       }
@@ -393,7 +394,7 @@ describeDb("советы LLM на реальной БД", () => {
         expect(serialized).not.toContain("membershipId");
         expect(serialized).not.toContain("@example.ru");
         expect(log.requestHash).toMatch(/^[0-9a-f]{64}$/);
-        expect(log.promptVersion).toBe("v1");
+        expect(log.promptVersion).toBe(PROMPT_VERSION);
       }
 
       const old = await prisma.llmLog.create({

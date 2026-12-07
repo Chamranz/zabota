@@ -5,6 +5,7 @@ const LEADER_ONLY_ACTIONS: readonly Action[] = [
   "view:member_colors",
   "view:leader_rating",
   "view:help_signals",
+  "view:team_roles",
   "manage:team",
   "create:cycle",
   "export:report",

@@ -544,13 +544,32 @@ model InstrumentAttempt {
   completedAt  DateTime?
   totalSeconds Int?
 
-  instrument Instrument         @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
-  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  answers    InstrumentAnswer[]
-  scores     InstrumentScore[]
+  instrument      Instrument                 @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  user            User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers         InstrumentAnswer[]
+  scores          InstrumentScore[]
+  recommendations InstrumentRecommendation[]
 
   @@index([userId, instrumentId])
   @@index([userId, status])
+}
+
+/// Совет LLM по профилю теста: ось, текст и ссылка на практику.
+/// Хранится без ПДн: только код оси, текст и id практики из библиотеки.
+model InstrumentRecommendation {
+  id            String   @id @default(cuid())
+  attemptId     String
+  axis          String
+  practiceKey   String?
+  text          String
+  model         String
+  promptVersion String
+  feedback      Feedback?
+  createdAt     DateTime @default(now())
+
+  attempt InstrumentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId])
 }
 
 model InstrumentAnswer {

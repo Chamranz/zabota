@@ -229,6 +229,10 @@ async function deletePersonalData(
     await tx.submission.deleteMany({ where: { membershipId: { in: ids } } });
   }
 
+  // Тесты: попытки (каскадом ответы и баллы) и переключатель «показать руководителю».
+  await tx.instrumentAttempt.deleteMany({ where: { userId } });
+  await tx.instrumentShare.deleteMany({ where: { userId } });
+
   await tx.notification.deleteMany({ where: { userId } });
   await tx.notificationPreference.deleteMany({ where: { userId } });
 }

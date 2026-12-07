@@ -31,7 +31,11 @@ export function selectBand(
   axis: string,
   value: number,
 ): InstrumentBand | null {
-  return bands.find((band) => band.axis === axis && value >= band.min && value <= band.max) ?? null;
+  return (
+    bands.find(
+      (band) => band.axis === axis && value >= band.minScore && value <= band.maxScore,
+    ) ?? null
+  );
 }
 
 /** Результат можно открыть руководителю только при видимости SELF_OR_SHARED. */

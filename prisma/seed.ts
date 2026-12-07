@@ -1,4 +1,5 @@
 import { PrismaClient, Direction } from "@prisma/client";
+import { seedInstruments } from "../src/db/instrument/seed";
 
 const prisma = new PrismaClient();
 
@@ -279,8 +280,10 @@ async function main() {
     });
   }
 
+  const instruments = await seedInstruments(prisma);
+
   console.log(
-    `Seed готов: ${aliasThemes.length} наборов псевдонимов, ${questions.length} вопросов, ${interpretations.length} интерпретаций, ${practices.length} практик.`,
+    `Seed готов: ${aliasThemes.length} наборов псевдонимов, ${questions.length} вопросов, ${interpretations.length} интерпретаций, ${practices.length} практик, ${instruments.instruments} методик (${instruments.questions} вопросов, ${instruments.interpretations} интерпретаций).`,
   );
 }
 

@@ -9,6 +9,8 @@ const { mockPrisma, tx } = vi.hoisted(() => {
     helpSignal: { deleteMany: vi.fn() },
     notification: { deleteMany: vi.fn() },
     notificationPreference: { deleteMany: vi.fn() },
+    instrumentAttempt: { deleteMany: vi.fn() },
+    instrumentShare: { deleteMany: vi.fn() },
     session: { deleteMany: vi.fn() },
     otpCode: { deleteMany: vi.fn() },
     score: { groupBy: vi.fn() },
