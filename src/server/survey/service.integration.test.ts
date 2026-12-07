@@ -5,6 +5,7 @@ import { acceptInvite, createTeam, issueInvite } from "../team/service";
 import {
   getLeaderCycleSummary,
   getSurveyState,
+  restartCycle,
   saveAnswer,
   startCycle,
   submitSurvey,
@@ -427,6 +428,91 @@ describeDb("опросы и циклы на реальной БД", () => {
       const afterClose = await getSurveyState(memberId, started.data.cycleId, late);
       expect(afterClose.ok).toBe(true);
       if (afterClose.ok && afterClose.data) expect(afterClose.data.windowOpen).toBe(false);
+    } finally {
+      await cleanup(fixture);
+    }
+  }, 30_000);
+
+  it("выдаёт опрос участнику, который присоединился после старта цикла", async () => {
+    const fixture = await setupTeam(1);
+    const now = new Date("2026-12-01T07:00:00.000Z");
+
+    try {
+      const started = await startCycle(fixture.leaderId, now);
+      expect(started.ok).toBe(true);
+      if (!started.ok) throw new Error(started.message);
+
+      // Поздний участник принимает приглашение уже после старта цикла.
+      const lateUser = await createUser(fixture.label, "late");
+      fixture.extraUserIds.push(lateUser.id);
+
+      const issued = await issueInvite(fixture.leaderId);
+      if (!issued.ok) throw new Error(issued.message);
+
+      const accepted = await acceptInvite({ userId: lateUser.id, token: issued.data.token });
+      expect(accepted.ok).toBe(true);
+
+      // Пока опрос не открыт самим участником, анкеты у него нет.
+      expect(
+        await prisma.submission.findFirst({
+          where: {
+            cycleId: started.data.cycleId,
+            membershipId: await membershipId(lateUser.id),
+          },
+        }),
+      ).toBeNull();
+
+      // При открытии опроса анкета создаётся лениво и доступна.
+      const state = await getSurveyState(lateUser.id, started.data.cycleId, now);
+      expect(state.ok).toBe(true);
+      if (!state.ok || !state.data) throw new Error("Нет состояния позднего участника");
+      expect(state.data.questions.length).toBeGreaterThan(0);
+
+      const submission = await prisma.submission.findFirst({
+        where: {
+          cycleId: started.data.cycleId,
+          membershipId: await membershipId(lateUser.id),
+        },
+      });
+      expect(submission).not.toBeNull();
+      expect(submission?.status).toBe("IN_PROGRESS");
+    } finally {
+      await cleanup(fixture);
+    }
+  }, 30_000);
+
+  it("перезапускает цикл: закрывает текущий и создаёт новый со всеми участниками", async () => {
+    const fixture = await setupTeam(2);
+    const first = new Date("2026-12-01T07:00:00.000Z");
+    const second = new Date("2026-12-02T07:00:00.000Z");
+
+    try {
+      const started = await startCycle(fixture.leaderId, first);
+      expect(started.ok).toBe(true);
+      if (!started.ok) throw new Error(started.message);
+
+      const restarted = await restartCycle(fixture.leaderId, second);
+      expect(restarted.ok).toBe(true);
+      if (!restarted.ok) throw new Error(restarted.message);
+
+      expect(restarted.data.created).toBe(true);
+      expect(restarted.data.cycleId).not.toBe(started.data.cycleId);
+
+      const oldCycle = await prisma.surveyCycle.findUnique({
+        where: { id: started.data.cycleId },
+      });
+      expect(oldCycle?.status).toBe("CLOSED");
+
+      const newCycle = await prisma.surveyCycle.findUnique({
+        where: { id: restarted.data.cycleId },
+      });
+      expect(newCycle?.status).toBe("ACTIVE");
+
+      // Новый цикл включает всех текущих участников: лидер + 2 сотрудника.
+      const submissions = await prisma.submission.count({
+        where: { cycleId: restarted.data.cycleId },
+      });
+      expect(submissions).toBe(3);
     } finally {
       await cleanup(fixture);
     }

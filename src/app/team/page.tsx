@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandAvatar } from "@/components/brand/brand-image";
+import { RestartCycleButton } from "@/components/survey/restart-cycle-button";
 import { StartCycleButton } from "@/components/survey/start-cycle-button";
 import { InviteControls } from "@/components/team/invite-controls";
 import { TeamSettingsForm } from "@/components/team/team-settings-form";
 import { nextCycleStart } from "@/core/survey/window";
+import { aliasAvatar, themeAvatar } from "@/core/team/alias-icons";
 import type { MembershipState } from "@/core/team/types";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getLeaderCycleSummary } from "@/server/survey/service";
@@ -71,18 +74,16 @@ export default async function TeamPage() {
       <header className="flex flex-col gap-2">
         <p className="text-sm text-brand-indigo/60">Экран 7 · Команда</p>
         <h1 className="text-4xl">{overview.teamName}</h1>
-        <p className="text-base text-brand-indigo/80">
+        <p className="flex items-center gap-2 text-base text-brand-indigo/80">
+          <BrandAvatar
+            kind={themeAvatar(overview.aliasThemeTitle).kind}
+            name={themeAvatar(overview.aliasThemeTitle).name}
+            size={24}
+          />
           Набор псевдонимов: {overview.aliasThemeTitle ?? "не выбран"} ·{" "}
           {frequencyLabels[overview.frequency]}
         </p>
       </header>
-
-      <Link
-        href="/leader"
-        className="inline-flex min-h-11 w-fit items-center justify-center rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
-      >
-        Кабинет руководителя
-      </Link>
 
       <section className={`rounded-lg p-5 ${readinessTone}`}>
         <h2 className="text-lg">Готовность к опросу</h2>
@@ -135,6 +136,8 @@ export default async function TeamPage() {
           remaining={overview.readiness.remaining}
         />
 
+        {cycleSummary?.status === "ACTIVE" ? <RestartCycleButton /> : null}
+
         <p className="text-sm text-brand-indigo/60">
           Опрос запускается вручную: руководитель выбирает момент, когда команда готова.
         </p>
@@ -173,9 +176,16 @@ export default async function TeamPage() {
                 key={`${member.aliasLabel ?? "member"}-${index}`}
                 className="flex items-center justify-between gap-3 rounded-md border border-brand-indigo/10 px-4 py-3"
               >
-                <span className="text-base font-medium">
-                  {member.emoji ? `${member.emoji} ` : ""}
-                  {member.aliasLabel ?? "Псевдоним не назначен"}
+                <span className="flex items-center gap-2 text-base font-medium">
+                  {member.aliasLabel ? (
+                    <BrandAvatar
+                      kind={aliasAvatar(member.aliasLabel).kind}
+                      name={aliasAvatar(member.aliasLabel).name}
+                      alt={member.aliasLabel}
+                      size={28}
+                    />
+                  ) : null}
+                  <span>{member.aliasLabel ?? "Псевдоним не назначен"}</span>
                 </span>
                 <span className="text-sm text-brand-indigo/70">
                   {memberStatusLabels[member.status]}

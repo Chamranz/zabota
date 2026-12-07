@@ -30,6 +30,33 @@ export function BrandAnimal({
   );
 }
 
+export function BrandAvatar({
+  kind,
+  name,
+  alt = "",
+  size = 40,
+  className,
+}: {
+  kind: "animal" | "nature" | "space";
+  name: string;
+  alt?: string;
+  size?: number;
+  className?: string;
+}) {
+  const dir = kind === "animal" ? "animals" : `icons/${kind}`;
+
+  return (
+    <Image
+      src={`/brand/${dir}/${name}.png`}
+      alt={alt}
+      width={size}
+      height={size}
+      aria-hidden={alt === ""}
+      className={className}
+    />
+  );
+}
+
 export function BrandIcon({
   name,
   alt = "",

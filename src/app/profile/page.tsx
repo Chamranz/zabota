@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandAvatar } from "@/components/brand/brand-image";
 import { DeleteAccountForm } from "@/components/consent/delete-account-form";
 import { RevokeConsentForm } from "@/components/consent/revoke-consent-form";
 import { NotificationSettingsForm } from "@/components/notifications/notification-settings-form";
 import { TelegramLink } from "@/components/notifications/telegram-link";
+import { SurveyBanner } from "@/components/survey/survey-banner";
 import { VisibilityMatrix } from "@/components/visibility-matrix";
 import type { ConsentDenialReason } from "@/core/consent/rules";
+import { aliasAvatar } from "@/core/team/alias-icons";
 import type { MembershipState } from "@/core/team/types";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getConsentState } from "@/server/consent/service";
 import { getNotificationSettings } from "@/server/notifications/service";
+import { getSurveyIndicator } from "@/server/survey/service";
 import { getMemberTeamView } from "@/server/team/service";
 import { logoutAction } from "../(auth)/actions";
 
@@ -50,6 +54,7 @@ export default async function ProfilePage() {
 
   const { consent, access } = await getConsentState(user.id);
   const team = await getMemberTeamView(user.id);
+  const indicator = await getSurveyIndicator(user.id);
   const notificationSettings = await getNotificationSettings(user.id);
   const statusLabel = access.allowed ? "Согласие действует" : denialLabels[access.reason];
   const statusTone = access.allowed
@@ -62,6 +67,8 @@ export default async function ProfilePage() {
         <p className="text-sm text-brand-indigo/60">Профиль</p>
         <h1 className="text-4xl">Твой аккаунт</h1>
       </header>
+
+      {indicator.pending ? <SurveyBanner cycleId={indicator.cycleId} /> : null}
 
       <section className="rounded-lg bg-brand-surface p-6 shadow-[var(--shadow-card)]">
         <dl className="flex flex-col gap-4 text-base">
@@ -87,23 +94,6 @@ export default async function ProfilePage() {
             </Link>
           )}
         </div>
-
-        {access.allowed ? (
-          <div className="mt-6 flex flex-col gap-3">
-            <Link
-              href="/result"
-              className="inline-flex min-h-11 items-center justify-center rounded-md bg-brand-indigo px-5 py-3 text-base font-medium text-brand-surface"
-            >
-              Мой результат
-            </Link>
-            <Link
-              href="/tests"
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-brand-indigo/20 bg-brand-surface px-5 py-3 text-base font-medium text-brand-indigo"
-            >
-              Тесты
-            </Link>
-          </div>
-        ) : null}
 
         <form action={logoutAction} className="mt-6">
           <button
@@ -131,9 +121,16 @@ export default async function ProfilePage() {
               </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-sm text-brand-indigo/60">Твой псевдоним</dt>
-                <dd>
-                  {team.emoji ? `${team.emoji} ` : ""}
-                  {team.aliasLabel ?? "Пока не назначен"}
+                <dd className="flex items-center gap-2">
+                  {team.aliasLabel ? (
+                    <BrandAvatar
+                      kind={aliasAvatar(team.aliasLabel).kind}
+                      name={aliasAvatar(team.aliasLabel).name}
+                      alt={team.aliasLabel}
+                      size={32}
+                    />
+                  ) : null}
+                  <span>{team.aliasLabel ?? "Пока не назначен"}</span>
                 </dd>
               </div>
               <div className="flex flex-col gap-1">
@@ -142,16 +139,6 @@ export default async function ProfilePage() {
               </div>
             </dl>
 
-            {team.role === "LEADER" ? (
-              <div className="flex flex-col gap-2">
-                <Link href="/leader" className="text-base underline">
-                  Кабинет руководителя
-                </Link>
-                <Link href="/team" className="text-base underline">
-                  Управлять командой
-                </Link>
-              </div>
-            ) : null}
           </div>
         ) : (
           <div className="mt-4 flex flex-col gap-3 text-base">

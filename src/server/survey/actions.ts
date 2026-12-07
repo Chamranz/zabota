@@ -12,7 +12,7 @@ import type {
   StartCycleActionState,
   SubmitSurveyActionState,
 } from "./action-state";
-import { saveAnswer, startCycle, submitSurvey } from "./service";
+import { restartCycle, saveAnswer, startCycle, submitSurvey } from "./service";
 
 const startCycleSchema = z.object({
   confirm: z.literal("1"),
@@ -83,6 +83,42 @@ export async function startCycleAction(
     success: result.data.created
       ? "Опрос запущен. Окно — 3 рабочих дня."
       : "Опрос уже идёт: показываем текущий цикл.",
+    cycleId: result.data.cycleId,
+  };
+}
+
+export async function restartCycleAction(
+  _prevState: StartCycleActionState,
+  formData: FormData,
+): Promise<StartCycleActionState> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login?next=%2Fteam");
+  }
+
+  if (!(await requireLeader(user.id))) {
+    return startCycleError("Перезапустить опрос может только руководитель команды");
+  }
+
+  const parsed = startCycleSchema.safeParse({ confirm: formData.get("confirm") });
+
+  if (!parsed.success) {
+    return startCycleError("Подтверди перезапуск опроса");
+  }
+
+  const result = await restartCycle(user.id);
+
+  if (!result.ok) {
+    return startCycleError(result.message);
+  }
+
+  revalidatePath("/team");
+  revalidatePath("/survey");
+
+  return {
+    error: null,
+    success: "Новый опрос запущен. Окно — 3 рабочих дня.",
     cycleId: result.data.cycleId,
   };
 }

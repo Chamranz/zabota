@@ -96,6 +96,29 @@ export async function findSubmittableMemberships(
   });
 }
 
+/**
+ * Один ACTIVE-участник с назначенным псевдонимом. Нужен для ленивого создания
+ * анкеты тем, кто присоединился к команде уже после старта активного цикла.
+ */
+export async function findActiveMembershipWithAlias(
+  membershipId: string,
+  db: SurveyDb = prisma,
+): Promise<SubmittableMembership | null> {
+  const membership = await db.membership.findFirst({
+    where: { id: membershipId, status: "ACTIVE", aliasAssignment: { isNot: null } },
+    select: {
+      id: true,
+      role: true,
+      aliasAssignment: { select: { aliasId: true } },
+    },
+  });
+
+  const aliasId = membership?.aliasAssignment?.aliasId;
+  return membership && aliasId
+    ? { id: membership.id, role: membership.role, aliasId }
+    : null;
+}
+
 export interface SubmissionRecord {
   id: string;
   cycleId: string;

@@ -16,11 +16,14 @@ import { teamReadiness } from "@/core/team/rules";
 import { prisma } from "@/db/prisma";
 import {
   findActiveCycleForTeam,
+  findActiveMembershipWithAlias,
   findCycleById,
   findLeaderCycleSummary,
+  findSubmission,
   findSubmissionWithSurvey,
   findSubmittableMemberships,
   upsertAnswer,
+  type CycleRecord,
   type SubmissionWithSurvey,
 } from "@/db/survey/repository";
 import { getActorContext } from "../auth/actor";
@@ -244,6 +247,84 @@ export async function startCycle(
   return fail("INTERNAL", "Не удалось запустить опрос. Попробуй ещё раз.");
 }
 
+/**
+ * Перезапуск цикла руководителем: закрываем текущий ACTIVE-цикл (если есть) и
+ * сразу создаём новый со всеми текущими участниками. Нужно, когда в команду
+ * пришли новые люди или предыдущее окно хочется начать заново.
+ */
+export async function restartCycle(
+  userId: string,
+  now: Date = new Date(),
+): Promise<SurveyResult<StartedCycle>> {
+  const actor = await getActorContext(userId);
+
+  if (!actor) {
+    return fail("NOT_AUTHENTICATED", "Сначала войди в аккаунт");
+  }
+
+  if (!can(actor, "create:cycle", { teamId: actor.teamId ?? undefined })) {
+    return fail("NOT_LEADER", "Перезапустить опрос может только руководитель команды");
+  }
+
+  const teamId = actor.teamId ?? "";
+
+  await closeExpiredCycles(now);
+
+  const closed = await prisma.surveyCycle.updateMany({
+    where: { teamId, status: "ACTIVE" },
+    data: { status: "CLOSED" },
+  });
+
+  if (closed.count > 0) {
+    await prisma.auditLog.create({
+      data: {
+        event: "survey.cycle_restarted",
+        actorId: userId,
+        entity: "SurveyCycle",
+        meta: { teamId, closed: closed.count },
+      },
+    });
+  }
+
+  return startCycle(userId, now);
+}
+
+/**
+ * Ленивое создание анкеты участнику, который присоединился к команде уже после
+ * старта активного цикла. Работает только в открытом окне и только для
+ * ACTIVE-участника с псевдонимом. Уникальность (cycleId, membershipId)
+ * защищает от дублей при параллельных вызовах.
+ */
+async function ensureSubmission(
+  cycle: CycleRecord,
+  membershipId: string,
+  now: Date,
+): Promise<void> {
+  if (!isCycleOpen(cycle, now)) return;
+
+  const membership = await findActiveMembershipWithAlias(membershipId);
+
+  if (!membership) return;
+
+  try {
+    await prisma.submission.create({
+      data: {
+        cycleId: cycle.id,
+        membershipId: membership.id,
+        aliasId: membership.aliasId,
+        isLeaderSelf: membership.role === "LEADER",
+      },
+    });
+  } catch (error) {
+    // P2002 — анкету уже создали параллельно, это ожидаемо.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return;
+    }
+
+    throw error;
+  }
+}
+
 function buildSurveyState(record: SubmissionWithSurvey, now: Date): SurveyState {
   const questions = questionsForSubmission(record.questions, record.submission.isLeaderSelf);
   const allowedIds = new Set(questions.map((question) => question.id));
@@ -303,13 +384,57 @@ export async function getSurveyState(
     return fail("NO_SUBMISSION", "Этот опрос относится к другой команде");
   }
 
-  const record = await findSubmissionWithSurvey(cycle.id, membershipId);
+  let record = await findSubmissionWithSurvey(cycle.id, membershipId);
+
+  // Ленивое создание анкеты для тех, кто присоединился после старта цикла.
+  if (!record) {
+    await ensureSubmission(cycle, membershipId, now);
+    record = await findSubmissionWithSurvey(cycle.id, membershipId);
+  }
 
   if (!record) {
     return fail("NO_SUBMISSION", "Для тебя нет опроса в этом цикле");
   }
 
   return ok(buildSurveyState(record, now));
+}
+
+export interface SurveyIndicator {
+  hasActiveCycle: boolean;
+  /** Активный опрос открыт, а пользователь ещё не отправил ответы. */
+  pending: boolean;
+  cycleId: string | null;
+}
+
+/**
+ * Лёгкий индикатор для навигации и баннера: идёт ли активный опрос и не отправил
+ * ли его пользователь. Анкету не создаёт — только читает.
+ */
+export async function getSurveyIndicator(
+  userId: string,
+  now: Date = new Date(),
+): Promise<SurveyIndicator> {
+  const actor = await getActorContext(userId);
+
+  if (!actor || !actor.teamId) {
+    return { hasActiveCycle: false, pending: false, cycleId: null };
+  }
+
+  const cycle = await findActiveCycleForTeam(actor.teamId);
+
+  if (!cycle || !isCycleOpen(cycle, now)) {
+    return { hasActiveCycle: false, pending: false, cycleId: null };
+  }
+
+  const submission = actor.membershipId
+    ? await findSubmission(cycle.id, actor.membershipId)
+    : null;
+
+  return {
+    hasActiveCycle: true,
+    pending: submission?.status !== "SUBMITTED",
+    cycleId: cycle.id,
+  };
 }
 
 export interface SaveAnswerInput {

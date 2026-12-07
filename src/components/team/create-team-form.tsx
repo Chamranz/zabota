@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { BrandAvatar } from "@/components/brand/brand-image";
+import { themeAvatar } from "@/core/team/alias-icons";
 import { initialTeamActionState } from "@/server/team/action-state";
 import { createTeamAction } from "@/server/team/actions";
 
@@ -32,21 +34,35 @@ export function CreateTeamForm({ themes }: { themes: AliasThemeOption[] }) {
         />
       </label>
 
-      <label className="flex flex-col gap-2 text-sm font-medium" htmlFor="aliasThemeId">
-        Набор псевдонимов
-        <select
-          id="aliasThemeId"
-          name="aliasThemeId"
-          required
-          className="min-h-11 rounded-md border border-brand-indigo/20 bg-brand-surface px-4 py-3 text-base font-normal outline-none focus:border-brand-indigo"
-        >
-          {themes.map((theme) => (
-            <option key={theme.id} value={theme.id}>
-              {theme.title} — {theme.labels.slice(0, 3).join(", ")}
-            </option>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="text-sm font-medium">Набор псевдонимов</legend>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {themes.map((theme, index) => (
+            <label
+              key={theme.id}
+              className="flex cursor-pointer flex-col gap-2 rounded-2xl border border-brand-indigo/20 bg-brand-surface p-4 transition-colors hover:border-brand-indigo/40 has-[:checked]:border-brand-indigo has-[:checked]:bg-brand-indigo/5"
+            >
+              <input
+                type="radio"
+                name="aliasThemeId"
+                value={theme.id}
+                defaultChecked={index === 0}
+                required
+                className="sr-only"
+              />
+              <BrandAvatar
+                kind={themeAvatar(theme.title).kind}
+                name={themeAvatar(theme.title).name}
+                size={48}
+              />
+              <span className="text-base font-medium">{theme.title}</span>
+              <span className="text-sm text-brand-indigo/70">
+                {theme.labels.slice(0, 3).join(", ")}…
+              </span>
+            </label>
           ))}
-        </select>
-      </label>
+        </div>
+      </fieldset>
 
       <label className="flex flex-col gap-2 text-sm font-medium" htmlFor="frequency">
         Как часто спрашивать команду

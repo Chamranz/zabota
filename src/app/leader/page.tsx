@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BrandAvatar } from "@/components/brand/brand-image";
 import { LeaderHelpSignals } from "@/components/help-signal/leader-help-signals";
 import { LeaderSteps } from "@/components/leader/leader-steps";
 import { HELP_SIGNAL_TEXTS } from "@/content/help-signal";
@@ -10,6 +11,7 @@ import { COLOR_LABELS, DIRECTION_LABELS } from "@/content/result";
 import type { LeaderHelpSignalView } from "@/core/help-signal/types";
 import type { TeamRoleMapView } from "@/core/instruments/leader-view";
 import type { TrafficColor } from "@/core/scoring/types";
+import { aliasAvatar } from "@/core/team/alias-icons";
 import { getActorContext } from "@/server/auth/actor";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getLeaderHelpSignals } from "@/server/help-signal/service";
@@ -76,9 +78,14 @@ function RoleMapSection({ view }: { view: TeamRoleMapView | null }) {
                 key={profile.aliasLabel}
                 className="flex items-center justify-between gap-3 rounded-md border border-brand-indigo/10 px-4 py-3"
               >
-                <span className="text-base font-medium">
-                  {profile.emoji ? `${profile.emoji} ` : ""}
-                  {profile.aliasLabel}
+                <span className="flex items-center gap-2 text-base font-medium">
+                  <BrandAvatar
+                    kind={aliasAvatar(profile.aliasLabel).kind}
+                    name={aliasAvatar(profile.aliasLabel).name}
+                    alt={profile.aliasLabel}
+                    size={28}
+                  />
+                  <span>{profile.aliasLabel}</span>
                 </span>
                 <span className="text-sm text-brand-indigo/70">
                   {profile.topAxisLabel} · {profile.topNormalized}%
