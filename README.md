@@ -59,7 +59,7 @@ Docker поднимает **только базу**. Само приложени
 4. Ввести код на странице `/login/verify`
 5. Попасть в `/profile` — там почта, роль и выход
 
-SMTP не нужен: в dev-режиме письма печатаются в консоль (`ConsoleEmailSender`). В production коды входа уходят через RuSender SMTP (`smtp.rusender.ru`).
+SMTP не нужен: в dev-режиме письма печатаются в консоль (`ConsoleEmailSender`). В production коды входа уходят через RuSender — HTTP API (`RUSENDER_API_KEY`) или SMTP-релей (`SMTP_HOST`).
 
 ## Проверить опрос и результат без реальной команды
 
@@ -224,9 +224,9 @@ openssl rand -base64 24   # CONSENT_IP_PEPPER
 openssl rand -base64 32   # IDENTITY_ENCRYPTION_KEY (ровно 32 байта)
 ```
 
-В production обязательны `IDENTITY_ENCRYPTION_KEY` (иначе приложение не стартует; фолбэк на `SESSION_SECRET` действует только в dev) и `SMTP_HOST` (иначе коды входа не доставляются).
+В production обязательны `IDENTITY_ENCRYPTION_KEY` (иначе приложение не стартует; фолбэк на `SESSION_SECRET` действует только в dev) и настроенная почта — `RUSENDER_API_KEY` или `SMTP_HOST` (иначе коды входа не доставляются).
 
-Почта — RuSender SMTP: `SMTP_HOST="smtp.rusender.ru"`, `SMTP_PORT="465"`, `SMTP_SECURE="true"`. Логин и пароль берите из карточки SMTP-подключения в разделе «API и SMTP → SMTP»; `MAIL_FROM` должен совпадать с подтверждённым отправителем на вашем домене.
+Почта — RuSender. Предпочтительно HTTP API: `RUSENDER_API_KEY` (токен с правом `email.send`), при необходимости `RUSENDER_KEY_ID` (id ключа отправки); `MAIL_FROM` должен быть в домене подтверждённого ключа. Альтернатива — SMTP-релей: `SMTP_HOST="smtp.rusender.ru"`, `SMTP_PORT="465"`, `SMTP_SECURE="true"`, логин и пароль из карточки SMTP-подключения. Если задан `RUSENDER_API_KEY`, используется API, иначе — SMTP.
 
 ### 3. Запуск
 

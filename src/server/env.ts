@@ -15,7 +15,19 @@ const envSchema = z.object({
   LLM_MAX_TOKENS: z.coerce.number().int().positive().default(1200),
   /** Для reasoning-моделей: ограничить «размышления», чтобы ответ уложился в лимит. */
   LLM_REASONING_EFFORT: z.string().optional(),
-  // Почта через RuSender SMTP: smtp.rusender.ru, порт 465 (TLS/SSL).
+  // Почта: RuSender HTTP API (предпочтительно) или SMTP-релей.
+  // RUSENDER_API_KEY — токен с правом email.send; RUSENDER_KEY_ID — id ключа отправки.
+  RUSENDER_API_KEY: z.string().optional(),
+  RUSENDER_KEY_ID: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().optional(),
+  ),
+  RUSENDER_BASE_URL: z.string().url().optional(),
+  RUSENDER_TIMEOUT_MS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
+  // SMTP-релей RuSender: smtp.rusender.ru, порт 465 (TLS/SSL).
   // SMTP_USER/SMTP_PASSWORD — из карточки SMTP-подключения в RuSender.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().optional(),

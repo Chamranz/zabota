@@ -238,7 +238,7 @@ npm run dev
 - [`Dockerfile`](../Dockerfile) — multi-stage (deps → builder с `prisma generate` → runner), рантайм `next start`; [`/.dockerignore`](../.dockerignore).
 - [`docker-compose.prod.yml`](../docker-compose.prod.yml) — приложение + PostgreSQL; TLS обеспечивает внешний Caddy (сеть `edge`, `zabota-app:3000`); [`deploy/Caddyfile`](../deploy/Caddyfile) — фрагмент для него, [`deploy/app-entrypoint.sh`](../deploy/app-entrypoint.sh) (миграции + seed по `RUN_SEED`).
 - [`.env.production.example`](../.env.production.example) — шаблон продакшен-окружения.
-- Реальный SMTP-отправитель в [`src/server/auth/email.ts`](../src/server/auth/email.ts) (nodemailer, RuSender SMTP); в production без `SMTP_HOST` — явная ошибка.
+- Отправитель почты в [`src/server/auth/email.ts`](../src/server/auth/email.ts): RuSender HTTP API (`RuSenderApiEmailSender`, `POST /v1/public/emails`) и SMTP-релей (nodemailer); в production без `RUSENDER_API_KEY`/`SMTP_HOST` — явная ошибка.
 - [`next.config.ts`](../next.config.ts) — `serverExternalPackages: ["nodemailer"]`.
 - Раздел «Деплой на ВМ» в [`README.md`](../README.md).
 
@@ -311,7 +311,7 @@ npm run dev
 - История личных результатов и обратная связь «Полезно / Не очень» не входят в задачу 11; обратная связь появилась вместе с `Recommendation` в задаче 12.
 - Реальный LLM-провайдер настроен локально через `.env` (aitunnel, `LLM_PROVIDER="qwen"`, модель deepseek), проверен живым запросом; в тестах принудительно `FakeProvider` (`vitest.config.ts`). До пилота проверить договор «без обучения на данных».
 - Reasoning-модели: `LLM_REASONING_EFFORT="none"` и `LLM_MAX_TOKENS`, иначе «размышления» съедают лимит и `content` приходит пустым. Провайдер делает до 3 попыток при пустом ответе/сетевом сбое; таймаут — `LLM_TIMEOUT_MS`.
-- SMTP-креды (RuSender) прописаны в `.env`; в dev используется `ConsoleEmailSender`, реальная отправка — при заданном `SMTP_HOST`.
+- Почта RuSender: HTTP API (`RUSENDER_API_KEY`) предпочтительнее SMTP-релея; в dev используется `ConsoleEmailSender`. До пилота проверить квоту и `keyId`.
 - worker/cron и TTL-очистка журнала по расписанию — задача 17 (сейчас очистка оппортунистическая).
 - Ленивая до-генерация шагов руководителя выполняется при открытии `/leader`; перенос в фон — задача 17.
 - Уведомление о смене цвета команды (Р-3) и доставка сигнала «нужна помощь» (Email/Telegram) — задача 15.
