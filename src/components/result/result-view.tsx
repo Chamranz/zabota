@@ -162,6 +162,12 @@ export function ResultView({ view }: { view: PersonalResultView }) {
 
       <footer className="flex flex-col gap-3">
         <Link
+          href="/help"
+          className="inline-flex min-h-11 items-center justify-center rounded-md border border-brand-indigo bg-brand-surface px-5 py-3 text-base font-medium text-brand-indigo"
+        >
+          {RESULT_TEXTS.helpCta}
+        </Link>
+        <Link
           href="/survey"
           className="inline-flex min-h-11 items-center justify-center rounded-md border border-brand-indigo/20 bg-brand-surface px-5 py-3 text-base font-medium text-brand-indigo"
         >

@@ -408,12 +408,23 @@ model LeaderRating {
   @@unique([cycleId, direction])
 }
 
+/// Сигнал «нужна помощь» от участника команды.
+///
+/// Имя (`displayName`) заполняет сам сотрудник и только при `withName`;
+/// в контексте руководителя оно читается лишь через `buildHelpSignalView`.
+/// `reason` хранит стабильный код повода из контента, свободный текст не храним.
+///
+/// Один активный (NEW) сигнал на участника гарантирует частичный уникальный
+/// индекс HelpSignal_membershipId_active_key (WHERE status = 'NEW'). Он объявлен
+/// в миграции 20261207001500_help_signal_display_name и не описывается в Prisma
+/// schema: при `migrate dev --create-only` не удалять DROP INDEX.
 model HelpSignal {
   id             String           @id @default(cuid())
   teamId         String
   membershipId   String
   aliasId        String
   withName       Boolean          @default(false)
+  displayName    String?
   reason         String?
   status         HelpSignalStatus @default(NEW)
   createdAt      DateTime         @default(now())

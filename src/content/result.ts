@@ -31,6 +31,7 @@ export const RESULT_TEXTS = {
   emptyCta: "Пройти опрос",
   profileCta: "Профиль и согласие",
   surveyCta: "Вернуться к опросу",
+  helpCta: "Нужна помощь",
   colorDisclaimer:
     "Это не диагноз и не оценка тебя. Цвет показывает, насколько условия сейчас поддерживают.",
   directionsTitle: "Направления",

@@ -15,6 +15,8 @@ const envSchema = z.object({
   LLM_MAX_TOKENS: z.coerce.number().int().positive().default(1200),
   /** Для reasoning-моделей: ограничить «размышления», чтобы ответ уложился в лимит. */
   LLM_REASONING_EFFORT: z.string().optional(),
+  // Почта через RuSender SMTP: smtp.rusender.ru, порт 465 (TLS/SSL).
+  // SMTP_USER/SMTP_PASSWORD — из карточки SMTP-подключения в RuSender.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().optional(),
   // Пустая строка трактуется как «не задано», чтобы дефолт зависел от порта.

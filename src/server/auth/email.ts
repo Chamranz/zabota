@@ -40,7 +40,12 @@ interface SmtpConfig {
   from: string;
 }
 
-/** Реальная отправка через SMTP (Яндекс 360 и любой совместимый сервер). */
+/**
+ * Реальная отправка через SMTP (RuSender и любой совместимый сервер).
+ * RuSender: smtp.rusender.ru, порт 465 (TLS/SSL); логин и пароль — из
+ * карточки SMTP-подключения. Сервер ограничивает 10 отправок в секунду
+ * и дедуплицирует одинаковые письма в течение минуты.
+ */
 class SmtpEmailSender implements EmailSender {
   private readonly transporter: Transporter;
   private readonly from: string;

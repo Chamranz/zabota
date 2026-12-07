@@ -2,7 +2,7 @@
 
 Обновлено: 2026-12-06. Стек: Next.js 15 App Router + TypeScript + Prisma + PostgreSQL (Docker, порт 5433).
 
-## 1. Что уже сделано (задачи 1–10)
+## 1. Что уже сделано (задачи 1–14)
 
 | Область | Файлы | Статус |
 |---|---|---|
@@ -18,7 +18,7 @@
 | Опросы, циклы, автосохранение | [`src/core/survey/`](../src/core/survey/), [`src/db/survey/`](../src/db/survey/), [`src/server/survey/`](../src/server/survey/), [`src/app/(employee)/survey/`](../src/app/%28employee%29/survey/), [`src/components/survey/`](../src/components/survey/) | готово, 21 unit + 3 интеграционных теста |
 | Личный результат | [`src/core/result/`](../src/core/result/), [`src/content/help.ts`](../src/content/help.ts), [`src/db/result/`](../src/db/result/), [`src/server/result/`](../src/server/result/), [`src/app/(employee)/result/`](../src/app/%28employee%29/result/) | готово, 15 unit + 4 интеграционных теста |
 
-Проверки: `typecheck`, `lint`, `test` (159 unit-тестов, 23 интеграционных на БД под `RUN_DB_TESTS=1`), `build` — зелёные. Healthcheck отвечает `{"status":"ok"}`.
+Проверки: `typecheck`, `lint`, `test` (170 unit-тестов, 30 интеграционных на БД под `RUN_DB_TESTS=1`), `build` — зелёные. Healthcheck отвечает `{"status":"ok"}`. Последняя миграция — `20261207001500_help_signal_display_name`.
 
 ## 2. Запуск
 
@@ -238,7 +238,7 @@ npm run dev
 - [`Dockerfile`](../Dockerfile) — multi-stage (deps → builder с `prisma generate` → runner), рантайм `next start`; [`/.dockerignore`](../.dockerignore).
 - [`docker-compose.prod.yml`](../docker-compose.prod.yml) — приложение + PostgreSQL; TLS обеспечивает внешний Caddy (сеть `edge`, `zabota-app:3000`); [`deploy/Caddyfile`](../deploy/Caddyfile) — фрагмент для него, [`deploy/app-entrypoint.sh`](../deploy/app-entrypoint.sh) (миграции + seed по `RUN_SEED`).
 - [`.env.production.example`](../.env.production.example) — шаблон продакшен-окружения.
-- Реальный SMTP-отправитель в [`src/server/auth/email.ts`](../src/server/auth/email.ts) (nodemailer, Яндекс 360); в production без `SMTP_HOST` — явная ошибка.
+- Реальный SMTP-отправитель в [`src/server/auth/email.ts`](../src/server/auth/email.ts) (nodemailer, RuSender SMTP); в production без `SMTP_HOST` — явная ошибка.
 - [`next.config.ts`](../next.config.ts) — `serverExternalPackages: ["nodemailer"]`.
 - Раздел «Деплой на ВМ» в [`README.md`](../README.md).
 
@@ -246,19 +246,52 @@ npm run dev
 
 За рамками (задача 17): worker/cron, бэкапы по расписанию, мониторинг.
 
-## 10. Дальше по плану (кратко)
+## 10. Задача 14 — сделано (сигнал «нужна помощь»)
+
+**Требования:** ФТ-20, Р-6, С-6; частично ФТ-15 (контакты при красном — уже есть); частично С-8 (доставка — задача 15).
+
+### Что реализовано
+- Миграция [`20261207001500_help_signal_display_name`](../prisma/migrations/20261207001500_help_signal_display_name/migration.sql) — `HelpSignal.displayName String?` и частичный уникальный индекс `HelpSignal_membershipId_active_key` (один `NEW` на участника).
+- [`src/db/help-signal/repository.ts`](../src/db/help-signal/repository.ts) — создание, обновление активного, чтение для сотрудника и руководителя, acknowledge; без join `Membership → User`. Тест приватности [`repository.test.ts`](../src/db/help-signal/repository.test.ts).
+- [`src/core/help-signal/`](../src/core/help-signal/) — поводы (стабильные коды), DTO сотрудника и руководителя; имя через [`buildHelpSignalView`](../src/core/access/leader-view.ts:85).
+- [`src/content/help-signal.ts`](../src/content/help-signal.ts) — подписи поводов, тексты экрана 5, сценарий первого разговора.
+- [`src/server/help-signal/service.ts`](../src/server/help-signal/service.ts) — `sendHelpSignal`, `getMyHelpSignal`, `getLeaderHelpSignals`, `acknowledgeHelpSignal`; права через `policy`, активное согласие, идемпотентность.
+- [`src/server/help-signal/actions.ts`](../src/server/help-signal/actions.ts) — отправка и подтверждение с zod и проверкой владельца.
+- UI: экран [`/help`](../src/app/%28employee%29/help/page.tsx) с формой, кнопка «Нужна помощь» на [`/result`](../src/components/result/result-view.tsx), секция сигналов со сценарием в [`/leader`](../src/app/leader/page.tsx).
+
+### Принятые решения
+- Имя — колонка `displayName`, вводит сам сотрудник и только при `withName`; иначе хранится `null`.
+- Идемпотентность: один активный (`NEW`) сигнал на участника; повтор обновляет; после `ACKNOWLEDGED` создаётся новый.
+- Поводы — фиксированный список кодов; свободный текст не хранится.
+- Сигналы руководителю — секция в `/leader`; доставка уведомлений — задача 15.
+- Сигнал отправляет только `MEMBER`; руководитель сигнал не отправляет.
+
+### Критерии приёмки
+- [x] Сотрудник отправляет сигнал с выбором «псевдоним / имя» и коротким поводом.
+- [x] Руководитель видит сигнал под псевдонимом; имя — только при `withName`.
+- [x] Руководитель видит сценарий первого разговора и может отметить «принял к работе».
+- [x] Кнопка «Нужна помощь» на `/result` ведёт на `/help`.
+- [x] Повторная отправка идемпотентна; чужие сигналы недоступны.
+- [x] В DTO и логах нет `userId`, `email`, `membershipId` и ответов.
+- [x] Unit (170) и интеграционные (30) тесты зелёные, ПДн в логах нет.
+
+### Проверено
+- Unit: поводы и подписи, имя только при `withName`, leader-DTO без ПДн; статический тест приватности репозитория.
+- Интеграционные: создание, имя только при `withName`, идемпотентность, acknowledge только своей команды, чужой сигнал недоступен, каскад при отзыве согласия, нет ПДн в leader-DTO.
+
+## 11. Дальше по плану (кратко)
 
 | № | Задача | Ключевые ФТ |
 |---|---|---|
 | 12 | LLM: библиотека практик, провайдер, промпт, zod-схема, фолбэк, журнал 30 дней — сделано | ФТ-13, ФТ-14 |
 | 13 | Кабинет руководителя: светофор, alias-цвета при 4+, шаги, средняя оценка, своё состояние — сделано | ФТ-07, ФТ-14, ФТ-17, ФТ-18, ФТ-19 |
-| 14 | Сигнал «нужна помощь»: псевдоним или имя, уведомление, сценарий разговора | ФТ-20, Р-6 |
+| 14 | Сигнал «нужна помощь»: псевдоним или имя, уведомление, сценарий разговора — сделано | ФТ-20, Р-6 |
 | 15 | Уведомления: Email + Telegram, напоминание через 2 дня, настройки | ФТ-21, С-8 |
 | 16 | Безопасность и 152-ФЗ: ротация ключей, аудит без ПДн, rate limit, e2e-тесты утечек | НФТ |
 | 17 | Деплой в РФ: TLS, worker, cron, бэкапы, мониторинг | — |
 | 18 | Пилот: метрики 70%+, медиана 5 мин, «полезно» 60%+, интервью | — |
 
-## 11. Технический долг
+## 12. Технический долг
 
 - Шрифты Manrope и Golos Text пока с system fallback — нужен self-hosted `next/font/local`.
 - SMTP-канал: `ConsoleEmailSender` выводит код в лог; реальная отправка — в задаче 15.
@@ -278,13 +311,16 @@ npm run dev
 - История личных результатов и обратная связь «Полезно / Не очень» не входят в задачу 11; обратная связь появилась вместе с `Recommendation` в задаче 12.
 - Реальный LLM-провайдер настроен локально через `.env` (aitunnel, `LLM_PROVIDER="qwen"`, модель deepseek), проверен живым запросом; в тестах принудительно `FakeProvider` (`vitest.config.ts`). До пилота проверить договор «без обучения на данных».
 - Reasoning-модели: `LLM_REASONING_EFFORT="none"` и `LLM_MAX_TOKENS`, иначе «размышления» съедают лимит и `content` приходит пустым. Провайдер делает до 3 попыток при пустом ответе/сетевом сбое; таймаут — `LLM_TIMEOUT_MS`.
-- SMTP-креды (Yandex 360) прописаны в `.env` для задачи 15; текущий `ConsoleEmailSender` их не использует.
+- SMTP-креды (RuSender) прописаны в `.env`; в dev используется `ConsoleEmailSender`, реальная отправка — при заданном `SMTP_HOST`.
 - worker/cron и TTL-очистка журнала по расписанию — задача 17 (сейчас очистка оппортунистическая).
 - Ленивая до-генерация шагов руководителя выполняется при открытии `/leader`; перенос в фон — задача 17.
-- Уведомление о смене цвета команды (Р-3) и сигнал «нужна помощь» — задачи 15 и 14.
+- Уведомление о смене цвета команды (Р-3) и доставка сигнала «нужна помощь» (Email/Telegram) — задача 15.
+- `HelpSignal.displayName` хранится в открытом виде; ат-rest шифрование имени и аудит — задача 16.
+- Сигнал «нужна помощь» доступен только сотрудникам (`MEMBER`); руководитель его не отправляет.
+- Частичный уникальный индекс `HelpSignal_membershipId_active_key` описан только в SQL-миграции. При `prisma migrate dev --create-only` не удалять `DROP INDEX`.
 - Тесты требуют Node 20+ (vite 7): на Node 18 конфиг Vitest не загружается.
 
-## 12. Правила, которые нельзя нарушать
+## 13. Правила, которые нельзя нарушать
 
 1. Руководитель никогда не получает join `Membership → User`; только alias-проекции.
 2. Агрегаты только при 4+ ответивших, иначе `INSUFFICIENT_DATA`.

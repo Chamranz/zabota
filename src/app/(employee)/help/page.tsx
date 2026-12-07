@@ -1,16 +1,85 @@
 import type { Metadata } from "next";
-import { EmployeePlaceholder } from "@/components/employee-placeholder";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { HelpSignalForm } from "@/components/help-signal/help-signal-form";
+import { HELP_SIGNAL_TEXTS } from "@/content/help-signal";
+import { getActorContext } from "@/server/auth/actor";
+import { getCurrentUser } from "@/server/auth/current-user";
+import { getMyHelpSignal } from "@/server/help-signal/service";
 
 export const metadata: Metadata = {
   title: "Нужна помощь",
 };
 
-export default function HelpPage() {
+const dateTimeFormatter = new Intl.DateTimeFormat("ru-RU", {
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Moscow",
+});
+
+export default async function HelpPage() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login?next=%2Fhelp");
+  }
+
+  const actor = await getActorContext(user.id);
+
+  if (!actor || actor.role !== "MEMBER") {
+    redirect("/profile");
+  }
+
+  const signal = await getMyHelpSignal(user.id);
+
   return (
-    <EmployeePlaceholder
-      eyebrow="Экран 5 · Нужна помощь"
-      title="Нужна помощь"
-      description="Здесь можно будет отправить сигнал руководителю под псевдонимом или с именем и выбрать короткий повод."
-    />
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-8">
+      <header className="flex flex-col gap-2">
+        <p className="text-sm text-brand-indigo/60">{HELP_SIGNAL_TEXTS.eyebrow}</p>
+        <h1 className="text-3xl">{HELP_SIGNAL_TEXTS.title}</h1>
+        <p className="text-base text-brand-indigo/80">{HELP_SIGNAL_TEXTS.intro}</p>
+      </header>
+
+      {signal.status !== "NONE" ? (
+        <section
+          aria-labelledby="current-signal"
+          className="flex flex-col gap-2 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]"
+        >
+          <h2 id="current-signal" className="text-xl">
+            {HELP_SIGNAL_TEXTS.currentTitle}
+          </h2>
+          <p className="text-base font-medium">
+            {signal.status === "NEW"
+              ? HELP_SIGNAL_TEXTS.currentStatusNew
+              : HELP_SIGNAL_TEXTS.currentStatusAcknowledged}
+          </p>
+          <p className="text-sm text-brand-indigo/80">
+            {signal.withName
+              ? `${HELP_SIGNAL_TEXTS.currentWithName}: ${signal.displayName ?? ""}`
+              : HELP_SIGNAL_TEXTS.currentWithAlias}
+          </p>
+          {signal.reasonLabel ? (
+            <p className="text-sm text-brand-indigo/70">
+              {HELP_SIGNAL_TEXTS.currentReasonPrefix}: {signal.reasonLabel}
+            </p>
+          ) : null}
+          {signal.createdAt ? (
+            <p className="text-sm text-brand-indigo/60">
+              {HELP_SIGNAL_TEXTS.currentSentPrefix}:{" "}
+              {dateTimeFormatter.format(signal.createdAt)} (МСК)
+            </p>
+          ) : null}
+          <p className="text-sm text-brand-indigo/60">{HELP_SIGNAL_TEXTS.currentUpdateHint}</p>
+        </section>
+      ) : null}
+
+      <HelpSignalForm current={signal} />
+
+      <Link href="/result" className="text-base underline">
+        {HELP_SIGNAL_TEXTS.backToResult}
+      </Link>
+    </main>
   );
 }

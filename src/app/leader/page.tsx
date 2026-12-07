@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LeaderHelpSignals } from "@/components/help-signal/leader-help-signals";
 import { LeaderSteps } from "@/components/leader/leader-steps";
+import { HELP_SIGNAL_TEXTS } from "@/content/help-signal";
 import { LEADER_TEXTS } from "@/content/leader";
 import { COLOR_LABELS, DIRECTION_LABELS } from "@/content/result";
+import type { LeaderHelpSignalView } from "@/core/help-signal/types";
 import type { TrafficColor } from "@/core/scoring/types";
 import { getActorContext } from "@/server/auth/actor";
 import { getCurrentUser } from "@/server/auth/current-user";
+import { getLeaderHelpSignals } from "@/server/help-signal/service";
 import { getLeaderDashboard } from "@/server/leader/service";
 
 export const metadata: Metadata = {
@@ -50,6 +54,22 @@ function ColorBadge({ color }: { color: TrafficColor }) {
   );
 }
 
+function HelpSignalsSection({ signals }: { signals: LeaderHelpSignalView[] }) {
+  return (
+    <section aria-labelledby="help-signals" className="flex flex-col gap-3">
+      <h2 id="help-signals" className="text-2xl">
+        {HELP_SIGNAL_TEXTS.leader.title}
+      </h2>
+      <p className="text-sm text-brand-indigo/70">{HELP_SIGNAL_TEXTS.leader.hint}</p>
+      {signals.length > 0 ? (
+        <LeaderHelpSignals signals={signals} />
+      ) : (
+        <p className="text-base text-brand-indigo/70">{HELP_SIGNAL_TEXTS.leader.empty}</p>
+      )}
+    </section>
+  );
+}
+
 export default async function LeaderPage() {
   const user = await getCurrentUser();
 
@@ -63,7 +83,10 @@ export default async function LeaderPage() {
     redirect("/profile");
   }
 
-  const dashboard = await getLeaderDashboard(user.id);
+  const [dashboard, signals] = await Promise.all([
+    getLeaderDashboard(user.id),
+    getLeaderHelpSignals(user.id),
+  ]);
 
   if (!dashboard) {
     return (
@@ -83,6 +106,8 @@ export default async function LeaderPage() {
             {LEADER_TEXTS.teamCta}
           </Link>
         </section>
+
+        <HelpSignalsSection signals={signals} />
       </main>
     );
   }
@@ -101,6 +126,8 @@ export default async function LeaderPage() {
           {LEADER_TEXTS.cycleStatusLabels[dashboard.cycleStatus]}
         </p>
       </header>
+
+      <HelpSignalsSection signals={signals} />
 
       <section
         aria-labelledby="team-traffic"
