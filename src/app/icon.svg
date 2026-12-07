@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="Забота.">
+  <g fill="none" stroke-width="5" stroke-linecap="round">
+    <circle cx="24" cy="24" r="17" stroke="#859AFF" stroke-dasharray="45 62" transform="rotate(-90 24 24)" />
+    <circle cx="24" cy="24" r="17" stroke="#A283E2" stroke-dasharray="30 77" transform="rotate(20 24 24)" />
+    <circle cx="24" cy="24" r="17" stroke="#202944" stroke-dasharray="30 77" transform="rotate(130 24 24)" />
+  </g>
+  <circle cx="24" cy="7.5" r="3.4" fill="#FF963F" />
+</svg>

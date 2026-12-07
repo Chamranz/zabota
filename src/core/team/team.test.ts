@@ -18,17 +18,16 @@ import {
 } from "./rules";
 
 describe("правила команды", () => {
-  it("считает готовность после четырёх принятых", () => {
+  it("считает готовность после одного принятого", () => {
     expect(teamReadiness(0)).toEqual({
       accepted: 0,
-      required: 4,
-      remaining: 4,
+      required: 1,
+      remaining: 1,
       ready: false,
     });
-    expect(teamReadiness(3).ready).toBe(false);
-    expect(teamReadiness(4)).toEqual({
-      accepted: 4,
-      required: 4,
+    expect(teamReadiness(1)).toEqual({
+      accepted: 1,
+      required: 1,
       remaining: 0,
       ready: true,
     });

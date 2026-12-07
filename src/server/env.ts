@@ -42,7 +42,19 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().optional(),
+  // Telegram-бот: токен обязателен только при включённом Telegram-канале.
   TELEGRAM_BOT_TOKEN: z.string().optional(),
+  // Имя бота без @ — для deep-link привязки (t.me/<username>?start=<code>).
+  TELEGRAM_BOT_USERNAME: z.string().optional(),
+  TELEGRAM_API_BASE_URL: z.string().url().optional(),
+  TELEGRAM_TIMEOUT_MS: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.coerce.number().int().positive().optional(),
+  ),
+  // Секрет Telegram-webhook (проверяется в заголовке X-Telegram-Bot-Api-Secret-Token).
+  TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
+  // Секрет защищённого cron-эндпоинта GET /api/cron/notifications.
+  CRON_SECRET: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

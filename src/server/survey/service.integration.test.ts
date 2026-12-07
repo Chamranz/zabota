@@ -359,8 +359,8 @@ describeDb("опросы и циклы на реальной БД", () => {
     }
   }, 60_000);
 
-  it("не запускает цикл без четырёх принятых приглашений", async () => {
-    const fixture = await setupTeam(2);
+  it("не запускает цикл без принятых приглашений", async () => {
+    const fixture = await setupTeam(0);
 
     try {
       const result = await startCycle(fixture.leaderId);

@@ -26,6 +26,7 @@ import {
 import { getActorContext } from "../auth/actor";
 import { ensureLeaderStepsForCycle } from "../llm/leader-steps";
 import { ensureRecommendationsForSubmission } from "../llm/service";
+import { notifySurveyNew } from "../notifications/service";
 import { recomputeLeaderRatings } from "./leader-ratings";
 
 export type SurveyErrorCode =
@@ -108,7 +109,7 @@ export interface StartedCycle {
  * Запуск цикла руководителем.
  *
  * - только LEADER своей команды;
- * - нужно 4+ принятых приглашений (роль MEMBER, статус ACTIVE);
+ * - нужно 1+ принятых приглашений (роль MEMBER, статус ACTIVE);
  * - один ACTIVE-цикл на команду гарантирует частичный уникальный индекс;
  * - повторный запуск идемпотентен и возвращает существующий цикл;
  * - submission создаётся только ACTIVE-участникам с псевдонимом,
@@ -134,9 +135,8 @@ export async function startCycle(
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      return ok(
-        await prisma.$transaction(
-          async (tx) => {
+      const started = await prisma.$transaction(
+        async (tx) => {
             const team = await tx.team.findUnique({
               where: { id: actor.teamId ?? "" },
               select: { id: true },
@@ -227,8 +227,13 @@ export async function startCycle(
             };
           },
           { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-        ),
       );
+
+      if (started.created) {
+        await notifySurveyNewQuietly(started.cycleId, actor.teamId ?? "");
+      }
+
+      return ok(started);
     } catch (error) {
       if (isRetryable(error) && attempt < 2) continue;
 
@@ -419,6 +424,20 @@ async function generateLeaderStepsQuietly(cycleId: string): Promise<void> {
     await ensureLeaderStepsForCycle(cycleId);
   } catch {
     // Шаги можно до-сгенерировать позже при открытии кабинета руководителя.
+  }
+}
+
+/**
+ * Уведомление о новом опросе. Сбой доставки не должен ломать запуск цикла:
+ * повторить можно при следующем запуске (дедуп по ключу защищает от дублей).
+ */
+async function notifySurveyNewQuietly(cycleId: string, teamId: string): Promise<void> {
+  if (!teamId) return;
+
+  try {
+    await notifySurveyNew({ cycleId, teamId });
+  } catch {
+    // Уведомления не должны ломать запуск цикла.
   }
 }
 

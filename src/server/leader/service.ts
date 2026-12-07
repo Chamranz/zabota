@@ -17,6 +17,7 @@ import { prisma } from "@/db/prisma";
 import { ensureLeaderStepsForCycle } from "@/server/llm/leader-steps";
 import { getActorContext } from "../auth/actor";
 import { closeExpiredCycles } from "../survey/service";
+import { runNotificationTick } from "../notifications/tick";
 
 export type LeaderErrorCode = "FORBIDDEN" | "STEP_NOT_FOUND" | "INTERNAL";
 
@@ -50,6 +51,18 @@ async function requireLeaderActor(userId: string): Promise<LeaderActor | null> {
 }
 
 /**
+ * Оппортунистический тик уведомлений по команде: напоминания и смена цвета.
+ * Сбой доставки не должен ломать кабинет руководителя.
+ */
+async function runNotificationTickQuietly(teamId: string, now: Date): Promise<void> {
+  try {
+    await runNotificationTick(now, { teamId });
+  } catch {
+    // Уведомления не должны ломать открытие кабинета.
+  }
+}
+
+/**
  * Кабинет руководителя: светофор команды, средняя оценка и три шага.
  *
  * - только своя команда, права через view:team_traffic;
@@ -66,6 +79,8 @@ export async function getLeaderDashboard(
   if (!actor) return null;
 
   await closeExpiredCycles(now);
+
+  await runNotificationTickQuietly(actor.teamId, now);
 
   const cycle = await findDashboardCycle(actor.teamId);
 

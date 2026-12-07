@@ -77,6 +77,24 @@ enum NotificationChannel {
   TELEGRAM
 }
 
+enum InstrumentKind {
+  BIG_FIVE
+  CLIMATE_BURNOUT
+  CLIMATE_JUSTICE
+  CLIMATE_COHESION
+  LEADERSHIP_STYLE
+}
+
+enum InstrumentVisibility {
+  SELF
+  SELF_OR_SHARED
+}
+
+enum InstrumentAttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
 model User {
   id              String    @id @default(cuid())
   email           String    @unique
@@ -94,6 +112,8 @@ model User {
   ownedTeam              Team?                   @relation("TeamOwner")
   createdInvites         TeamInvite[]            @relation("TeamInviteCreator")
   auditLogs              AuditLog[]              @relation("AuditActor")
+  instrumentAttempts     InstrumentAttempt[]
+  instrumentShares       InstrumentShare[]
 }
 
 model OtpCode {
@@ -437,30 +457,155 @@ model HelpSignal {
   @@index([teamId, createdAt])
 }
 
+/// Уведомление пользователя по каналу Email/Telegram.
+///
+/// `dedupeKey` — ключ дедупликации вида `<type>:<cycleId|signalId>`.
+/// Уникальный индекс (userId, type, dedupeKey) не допускает дублей; строки
+/// с NULL-ключом не участвуют в проверке (в Postgres NULL != NULL), поэтому
+/// уведомления без ключа можно создавать свободно.
 model Notification {
   id        String              @id @default(cuid())
   userId    String
   type      NotificationType
   channel   NotificationChannel
   payload   Json
+  dedupeKey String?
   sentAt    DateTime?
   readAt    DateTime?
   createdAt DateTime            @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, type, channel, dedupeKey])
   @@index([userId, createdAt])
 }
 
+/// Настройки каналов уведомлений пользователя.
+///
+/// Email включён по умолчанию; Telegram выключен до привязки. Привязка идёт
+/// через одноразовый код (`telegramLinkCode`) и deep-link бота; код уникален
+/// и живёт ограниченное время (`telegramLinkCodeExpiresAt`).
 model NotificationPreference {
-  id              String   @id @default(cuid())
-  userId          String   @unique
-  emailEnabled    Boolean  @default(true)
-  telegramEnabled Boolean  @default(false)
-  telegramChatId  String?
-  updatedAt       DateTime @updatedAt
+  id                        String    @id @default(cuid())
+  userId                    String    @unique
+  emailEnabled              Boolean   @default(true)
+  telegramEnabled           Boolean   @default(false)
+  telegramChatId            String?
+  telegramLinkCode          String?   @unique
+  telegramLinkCodeExpiresAt DateTime?
+  updatedAt                 DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Каталог психологических инструментов (методик).
+model Instrument {
+  id               String               @id @default(cuid())
+  key              String               @unique
+  kind             InstrumentKind
+  title            String
+  description      String
+  version          String
+  estimatedMinutes Int
+  visibility       InstrumentVisibility
+  leaderOnly       Boolean              @default(false)
+  recurring        Boolean              @default(false)
+  isActive         Boolean              @default(true)
+  createdAt        DateTime             @default(now())
+
+  questions       InstrumentQuestion[]
+  interpretations InstrumentInterpretation[]
+  attempts        InstrumentAttempt[]
+  shares          InstrumentShare[]
+}
+
+/// Вопрос инструмента: ось, порядок и признак обратного ключа.
+model InstrumentQuestion {
+  id            String  @id @default(cuid())
+  instrumentId  String
+  axis          String
+  sortOrder     Int
+  text          String
+  reverseScored Boolean @default(false)
+
+  instrument Instrument         @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  answers    InstrumentAnswer[]
+
+  @@unique([instrumentId, sortOrder])
+}
+
+/// Попытка прохождения теста пользователем.
+model InstrumentAttempt {
+  id           String                  @id @default(cuid())
+  instrumentId String
+  userId       String
+  status       InstrumentAttemptStatus @default(IN_PROGRESS)
+  startedAt    DateTime                @default(now())
+  completedAt  DateTime?
+  totalSeconds Int?
+
+  instrument Instrument         @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers    InstrumentAnswer[]
+  scores     InstrumentScore[]
+
+  @@index([userId, instrumentId])
+  @@index([userId, status])
+}
+
+model InstrumentAnswer {
+  id         String @id @default(cuid())
+  attemptId  String
+  questionId String
+  value      Int
+
+  attempt  InstrumentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question InstrumentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+}
+
+model InstrumentScore {
+  id         String  @id @default(cuid())
+  attemptId  String
+  axis       String
+  rawScore   Float
+  normalized Float
+  band       String?
+
+  attempt InstrumentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, axis])
+}
+
+/// Заранее написанные интерпретации по диапазонам; проверяет психолог.
+model InstrumentInterpretation {
+  id           String @id @default(cuid())
+  instrumentId String
+  axis         String
+  version      String
+  minScore     Float
+  maxScore     Float
+  label        String
+  text         String
+
+  instrument Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@index([instrumentId, axis, version])
+}
+
+/// Настройка «показать руководителю» для теста: по умолчанию закрыто.
+model InstrumentShare {
+  id               String   @id @default(cuid())
+  userId           String
+  instrumentId     String
+  sharedWithLeader Boolean  @default(false)
+  updatedAt        DateTime @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instrument Instrument @relation(fields: [instrumentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, instrumentId])
 }
 
 model AuditLog {

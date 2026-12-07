@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { findInstrument, INSTRUMENT_CATALOG, instrumentsByKind } from "./catalog";
+import { isShareable, mean, normalizePercent, selectBand } from "./rules";
+import type { InstrumentBand } from "./types";
+
+describe("каталог инструментов", () => {
+  it("содержит Большую пятёрку с пятью осями", () => {
+    const bigFive = findInstrument("big-five-ipip");
+
+    expect(bigFive).not.toBeNull();
+    expect(bigFive?.axes).toHaveLength(5);
+    expect(bigFive?.visibility).toBe("SELF_OR_SHARED");
+    expect(bigFive?.version).toBe("v1");
+  });
+
+  it("у каждой методики есть версия, оси и оценка времени", () => {
+    for (const instrument of INSTRUMENT_CATALOG) {
+      expect(instrument.version.length).toBeGreaterThan(0);
+      expect(instrument.axes.length).toBeGreaterThan(0);
+      expect(instrument.estimatedMinutes).toBeGreaterThan(0);
+      expect(instrument.scale.max).toBeGreaterThan(instrument.scale.min);
+    }
+  });
+
+  it("не включает лицензируемые методики", () => {
+    const keys = INSTRUMENT_CATALOG.map((instrument) => instrument.key).join(" ");
+
+    expect(keys).not.toContain("belbin");
+    expect(keys).not.toContain("maslach");
+    expect(keys).not.toContain("schein");
+  });
+
+  it("тест стиля управления только для руководителя", () => {
+    expect(instrumentsByKind("LEADERSHIP_STYLE").every((i) => i.leaderOnly)).toBe(true);
+  });
+});
+
+describe("правила инструментов", () => {
+  it("normalizePercent считает границы шкалы", () => {
+    const scale = { min: 1, max: 5 };
+
+    expect(normalizePercent(1, scale)).toBe(0);
+    expect(normalizePercent(5, scale)).toBe(100);
+    expect(normalizePercent(3, scale)).toBe(50);
+  });
+
+  it("normalizePercent ограничивает выход за шкалу", () => {
+    const scale = { min: 1, max: 5 };
+
+    expect(normalizePercent(0, scale)).toBe(0);
+    expect(normalizePercent(9, scale)).toBe(100);
+  });
+
+  it("mean игнорирует пустой список", () => {
+    expect(mean([])).toBe(0);
+    expect(mean([2, 4])).toBe(3);
+  });
+
+  it("selectBand использует включительные границы", () => {
+    const bands: InstrumentBand[] = [
+      { axis: "openness", min: 1, max: 2.5, label: "низкий", text: "…" },
+      { axis: "openness", min: 2.5, max: 5, label: "высокий", text: "…" },
+    ];
+
+    expect(selectBand(bands, "openness", 2.5)?.label).toBe("низкий");
+    expect(selectBand(bands, "openness", 3)?.label).toBe("высокий");
+    expect(selectBand(bands, "openness", 0)).toBeNull();
+  });
+
+  it("isShareable зависит от видимости", () => {
+    expect(isShareable("SELF_OR_SHARED")).toBe(true);
+    expect(isShareable("SELF")).toBe(false);
+  });
+});

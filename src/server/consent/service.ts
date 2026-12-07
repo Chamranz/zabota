@@ -230,5 +230,6 @@ async function deletePersonalData(
   }
 
   await tx.notification.deleteMany({ where: { userId } });
+  await tx.notificationPreference.deleteMany({ where: { userId } });
 }
 

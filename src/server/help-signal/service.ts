@@ -28,6 +28,7 @@ import {
 import { prisma } from "@/db/prisma";
 import { getActorContext } from "../auth/actor";
 import { getConsentState } from "../consent/service";
+import { notifyHelpSignal } from "../notifications/service";
 
 export type HelpSignalErrorCode =
   | "FORBIDDEN"
@@ -106,6 +107,18 @@ function toLeaderInput(record: LeaderHelpSignalRecord): LeaderHelpSignalInput {
     createdAt: record.createdAt,
     acknowledgedAt: record.acknowledgedAt,
   };
+}
+
+/**
+ * Уведомление руководителю о сигнале. Сбой доставки не должен ломать отправку
+ * сигнала: дедуп по `signalId` защищает от повторов.
+ */
+async function notifyHelpSignalQuietly(signalId: string, teamId: string): Promise<void> {
+  try {
+    await notifyHelpSignal({ signalId, teamId });
+  } catch {
+    // Уведомление не должно ломать отправку сигнала.
+  }
 }
 
 export interface SendHelpSignalInput {
@@ -193,6 +206,10 @@ export async function sendHelpSignal(
   });
 
   const latest = await findLatestHelpSignalForMembership(actor.membershipId);
+
+  if (latest) {
+    await notifyHelpSignalQuietly(latest.id, actor.teamId);
+  }
 
   return ok(buildMyHelpSignalView(latest ? toMyInput(latest) : null));
 }

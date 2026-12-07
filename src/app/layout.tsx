@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { golosText, manrope } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="ru">
+    <html lang="ru" className={`${manrope.variable} ${golosText.variable}`}>
       <body className="min-h-dvh antialiased">{children}</body>
     </html>
   );

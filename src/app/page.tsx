@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { BrandArcs } from "@/components/brand/brand-arcs";
+import { Logo } from "@/components/brand/logo";
 
 const statuses = [
   { label: "Зелёная зона", className: "bg-status-green" },
@@ -8,9 +10,15 @@ const statuses = [
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12">
-      <header className="flex flex-col gap-2">
-        <p className="text-sm text-brand-indigo/60">MVP · каркас проекта</p>
+    <main className="relative mx-auto flex w-full max-w-3xl flex-col gap-8 overflow-hidden px-4 py-12">
+      <BrandArcs className="pointer-events-none absolute -top-4 right-0 h-52 w-[420px] max-w-[80%] opacity-70" />
+
+      <Link href="/" className="relative w-fit" aria-label="Забота.">
+        <Logo />
+      </Link>
+
+      <header className="relative flex flex-col gap-2">
+        <p className="text-caption text-brand-indigo/60">MVP · каркас проекта</p>
         <h1 className="text-3xl sm:text-4xl">Забота.</h1>
         <p className="max-w-xl text-base text-brand-indigo/80">
           Замечать важное. Действовать вовремя.

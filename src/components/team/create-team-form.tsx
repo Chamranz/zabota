@@ -78,7 +78,7 @@ export function CreateTeamForm({ themes }: { themes: AliasThemeOption[] }) {
 
       <p className="text-sm text-brand-indigo/60">
         После создания ты получишь ссылку-приглашение. Первый опрос станет доступен,
-        когда приглашение примут четыре человека.
+        когда приглашение примет хотя бы один человек.
       </p>
     </form>
   );

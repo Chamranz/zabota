@@ -3,11 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DeleteAccountForm } from "@/components/consent/delete-account-form";
 import { RevokeConsentForm } from "@/components/consent/revoke-consent-form";
+import { NotificationSettingsForm } from "@/components/notifications/notification-settings-form";
+import { TelegramLink } from "@/components/notifications/telegram-link";
 import { VisibilityMatrix } from "@/components/visibility-matrix";
 import type { ConsentDenialReason } from "@/core/consent/rules";
 import type { MembershipState } from "@/core/team/types";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getConsentState } from "@/server/consent/service";
+import { getNotificationSettings } from "@/server/notifications/service";
 import { getMemberTeamView } from "@/server/team/service";
 import { logoutAction } from "../(auth)/actions";
 
@@ -47,6 +50,7 @@ export default async function ProfilePage() {
 
   const { consent, access } = await getConsentState(user.id);
   const team = await getMemberTeamView(user.id);
+  const notificationSettings = await getNotificationSettings(user.id);
   const statusLabel = access.allowed ? "Согласие действует" : denialLabels[access.reason];
   const statusTone = access.allowed
     ? "bg-status-green/10 text-status-green"
@@ -151,6 +155,26 @@ export default async function ProfilePage() {
             </Link>
           </div>
         )}
+      </section>
+
+      <section className="rounded-lg bg-brand-surface p-6 shadow-[var(--shadow-card)]">
+        <h2 className="text-xl">Уведомления</h2>
+        <p className="mt-1 text-sm text-brand-indigo/70">
+          Короткие напоминания о новом опросе, смене состояния команды и запросах помощи.
+          Без баллов и ответов.
+        </p>
+
+        <div className="mt-4 flex flex-col gap-5">
+          <NotificationSettingsForm
+            emailEnabled={notificationSettings.emailEnabled}
+            telegramEnabled={notificationSettings.telegramEnabled}
+            telegramLinked={notificationSettings.telegramLinked}
+          />
+
+          <div className="border-t border-brand-indigo/10 pt-4">
+            <TelegramLink linked={notificationSettings.telegramLinked} />
+          </div>
+        </div>
       </section>
 
       <VisibilityMatrix />
