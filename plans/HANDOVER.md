@@ -373,7 +373,7 @@ npm run dev
 
 ## 12. Технический долг
 
-- Шрифты Manrope и Golos Text пока с system fallback — нужен self-hosted `next/font/local`.
+- Шрифты Manrope и Golos Text — self-hosted (`next/font/local`, вариативные TTF в `src/assets/fonts`). Сборка не обращается к Google Fonts — важно для ВМ без доступа к Google (иначе `next/font/google` падает с ETIMEDOUT).
 - SMTP-канал: `ConsoleEmailSender` выводит код в лог; реальная отправка — в задаче 15.
 - `favicon` отсутствует — добавить `src/app/icon.svg` с круговым знаком.
 - `typedRoutes` отключён из-за динамических `redirect`.
