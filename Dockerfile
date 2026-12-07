@@ -33,6 +33,10 @@ COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/next.config.ts ./next.config.ts
+# Seed читает контент каталога из src (tsx + алиасы @/*), поэтому исходники и
+# tsconfig нужны и в рантайме — иначе `prisma db seed` падает с MODULE_NOT_FOUND.
+COPY --from=builder /app/src ./src
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY deploy/app-entrypoint.sh /app/deploy/app-entrypoint.sh
 RUN chmod +x /app/deploy/app-entrypoint.sh
 
