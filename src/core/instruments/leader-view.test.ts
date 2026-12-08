@@ -24,16 +24,16 @@ describe("buildTeamRoleMap", () => {
     const view = buildTeamRoleMap({
       profiles: [profile("Выдра", [{ axis: "openness", normalized: 80 }])],
       axes,
-      minRespondents: 4,
+      minRespondents: 2,
     });
 
     expect(view.status).toBe("INSUFFICIENT_DATA");
     if (view.status !== "INSUFFICIENT_DATA") throw new Error("ожидался недостаток данных");
     expect(view.sharedCount).toBe(1);
-    expect(view.required).toBe(4);
+    expect(view.required).toBe(2);
   });
 
-  it("строит карту при 4+ профилях и считает распределение", () => {
+  it("строит карту при 2+ профилях и считает распределение", () => {
     const view = buildTeamRoleMap({
       profiles: [
         profile("Выдра", [
@@ -54,7 +54,7 @@ describe("buildTeamRoleMap", () => {
         ]),
       ],
       axes,
-      minRespondents: 4,
+      minRespondents: 2,
     });
 
     expect(view.status).toBe("OK");
@@ -96,7 +96,7 @@ describe("buildTeamRoleMap", () => {
         profile("Барсук", [{ axis: "openness", normalized: 80 }]),
       ],
       axes,
-      minRespondents: 4,
+      minRespondents: 2,
     });
 
     if (view.status !== "OK") throw new Error("ожидалась карта");
@@ -113,16 +113,16 @@ describe("buildTeamProfileView", () => {
     const view = buildTeamProfileView({
       profiles: [profile("Выдра", [{ axis: "openness", normalized: 80 }])],
       axes,
-      minRespondents: 4,
+      minRespondents: 2,
     });
 
     expect(view.status).toBe("INSUFFICIENT_DATA");
     if (view.status !== "INSUFFICIENT_DATA") throw new Error("ожидался недостаток данных");
     expect(view.sharedCount).toBe(1);
-    expect(view.required).toBe(4);
+    expect(view.required).toBe(2);
   });
 
-  it("считает средние по осям при 4+ профилях и определяет сильную/слабую ось", () => {
+  it("считает средние по осям при 2+ профилях и определяет сильную/слабую ось", () => {
     const view = buildTeamProfileView({
       profiles: [
         profile("Выдра", [
@@ -143,7 +143,7 @@ describe("buildTeamProfileView", () => {
         ]),
       ],
       axes,
-      minRespondents: 4,
+      minRespondents: 2,
     });
 
     expect(view.status).toBe("OK");
@@ -169,7 +169,7 @@ describe("buildTeamProfileView", () => {
         profile("Барсук", [{ axis: "openness", normalized: 50 }]),
       ],
       axes,
-      minRespondents: 4,
+      minRespondents: 2,
     });
 
     if (view.status !== "OK") throw new Error("ожидался профиль");

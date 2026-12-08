@@ -22,4 +22,14 @@ describe("instrument leader repository: запрет join к User", () => {
     expect(source).toMatch(/aliasAssignment/);
     expect(source).toMatch(/alias\s*:/);
   });
+
+  it("per-member вид берёт только сотрудников и только открытые SELF_OR_SHARED-методики", () => {
+    // Руководитель исключён из «Открытых профилей» на уровне запроса.
+    expect(source).toMatch(/role:\s*"MEMBER"/);
+    // Показываем только те, кто сам открыл профиль, и только shareable-методики.
+    expect(source).toMatch(/sharedWithLeader:\s*true/);
+    expect(source).toMatch(/visibility:\s*"SELF_OR_SHARED"/);
+    // Только завершённые попытки.
+    expect(source).toMatch(/status:\s*"COMPLETED"/);
+  });
 });

@@ -12,22 +12,29 @@ import {
 import {
   TEAM_MAX_MEMBERS,
   TEAM_MIN_MEMBERS,
+  TEAM_READY_MIN_ACCEPTED,
   canAcceptMember,
   isValidTeamSize,
   teamReadiness,
 } from "./rules";
 
 describe("правила команды", () => {
-  it("считает готовность после одного принятого", () => {
+  it("считает готовность после двух принятых", () => {
     expect(teamReadiness(0)).toEqual({
       accepted: 0,
-      required: 1,
-      remaining: 1,
+      required: TEAM_READY_MIN_ACCEPTED,
+      remaining: 2,
       ready: false,
     });
     expect(teamReadiness(1)).toEqual({
       accepted: 1,
-      required: 1,
+      required: TEAM_READY_MIN_ACCEPTED,
+      remaining: 1,
+      ready: false,
+    });
+    expect(teamReadiness(2)).toEqual({
+      accepted: 2,
+      required: TEAM_READY_MIN_ACCEPTED,
       remaining: 0,
       ready: true,
     });

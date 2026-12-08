@@ -157,5 +157,11 @@ export async function setAccountSharingAction(input: {
   revalidatePath("/profile");
   revalidatePath("/tests");
 
-  return { ok: true, error: null, shared: result.data.shared, total: result.data.total };
+  return {
+    ok: true,
+    error: null,
+    shared: result.data.shared,
+    total: result.data.total,
+    hasCompleted: result.data.hasCompleted,
+  };
 }

@@ -341,7 +341,7 @@ describeDb("советы LLM на реальной БД", () => {
     }
   });
 
-  it("генерирует три шага руководителю при 4+ и ничего при меньшем числе", async () => {
+  it("генерирует три шага руководителю при 2+ и ничего при меньшем числе", async () => {
     const fixture = await setupTeam(4);
     const now = new Date();
 
@@ -353,8 +353,6 @@ describeDb("советы LLM на реальной БД", () => {
       const cycleId = started.data.cycleId;
 
       await completeSurvey(fixture.memberIds[0] ?? "", cycleId, 3, now);
-      await completeSurvey(fixture.memberIds[1] ?? "", cycleId, 3, now);
-      await completeSurvey(fixture.memberIds[2] ?? "", cycleId, 3, now);
 
       expect(await prisma.leaderStep.count({ where: { cycleId } })).toBe(0);
 
@@ -362,7 +360,7 @@ describeDb("советы LLM на реальной БД", () => {
       expect(insufficient.status).toBe("INSUFFICIENT");
       expect(insufficient.steps).toEqual([]);
 
-      await completeSurvey(fixture.memberIds[3] ?? "", cycleId, 3, now);
+      await completeSurvey(fixture.memberIds[1] ?? "", cycleId, 3, now);
 
       const steps = await prisma.leaderStep.findMany({
         where: { cycleId },

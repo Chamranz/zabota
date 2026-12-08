@@ -23,4 +23,6 @@ export interface SetAccountSharingActionState {
   /** Сколько методик сейчас открыто из доступных. */
   shared?: number;
   total?: number;
+  /** Есть ли завершённые методики, которые вообще можно открыть. */
+  hasCompleted?: boolean;
 }

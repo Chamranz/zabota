@@ -113,40 +113,29 @@ describe("aggregateTeam", () => {
     isLeaderSelf,
   });
 
-  it("скрывает данные при трёх ответивших", () => {
-    const result = aggregateTeam([
-      submission(2),
-      submission(2),
-      submission(2),
-    ]);
+  it("скрывает данные при одном ответившем", () => {
+    const result = aggregateTeam([submission(2)]);
     expect(result).toEqual({
       status: "INSUFFICIENT_DATA",
-      respondents: 3,
+      respondents: 1,
       required: DEFAULT_SCORING_CONFIG.minRespondents,
     });
   });
 
   it("не считает руководителя в число ответивших", () => {
-    const result = aggregateTeam([
-      submission(2),
-      submission(2),
-      submission(2),
-      submission(5, true),
-    ]);
+    const result = aggregateTeam([submission(2), submission(5, true)]);
     expect(result.status).toBe("INSUFFICIENT_DATA");
   });
 
-  it("считает светофор и слабое направление при четырёх ответивших", () => {
+  it("считает светофор и слабое направление при двух ответивших", () => {
     const result = aggregateTeam([
-      { scores: [score("TASKS", 2), score("TEAM", 4)], isLeaderSelf: false },
-      { scores: [score("TASKS", 2), score("TEAM", 4)], isLeaderSelf: false },
       { scores: [score("TASKS", 2), score("TEAM", 4)], isLeaderSelf: false },
       { scores: [score("TASKS", 2), score("TEAM", 4)], isLeaderSelf: false },
     ]);
 
     expect(result).toMatchObject({
       status: "OK",
-      respondents: 4,
+      respondents: 2,
       weakestDirection: "TASKS",
       teamRawScore: 3,
     });

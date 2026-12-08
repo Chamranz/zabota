@@ -57,35 +57,33 @@ describe("buildLeaderRatingView", () => {
     expect(view).toEqual({ status: "OK", avgScore: 3.33, answersCount: 5 });
   });
 
-  it("при 3 ответах и меньше не показывает среднее", () => {
-    expect(buildLeaderRatingView({ avgScore: 4, answersCount: 3 })).toEqual({
+  it("при одном ответе не показывает среднее", () => {
+    expect(buildLeaderRatingView({ avgScore: 4, answersCount: 1 })).toEqual({
       status: "INSUFFICIENT_DATA",
-      required: 4,
+      required: 2,
     });
     expect(buildLeaderRatingView(null)).toEqual({
       status: "INSUFFICIENT_DATA",
-      required: 4,
+      required: 2,
     });
   });
 });
 
 describe("buildLeaderDashboardView", () => {
-  it("при 3 ответивших не показывает цвет команды и alias-цвета", () => {
-    const view = buildLeaderDashboardView(
-      baseInput({ members: [member("a", 4), member("b", 4), member("c", 4)] }),
-    );
+  it("при одном ответившем не показывает цвет команды и alias-цвета", () => {
+    const view = buildLeaderDashboardView(baseInput({ members: [member("a", 4)] }));
 
     expect(view.traffic).toEqual({
       status: "INSUFFICIENT_DATA",
-      respondents: 3,
-      required: 4,
+      respondents: 1,
+      required: 2,
     });
   });
 
-  it("при 4 ответивших показывает цвет команды и alias-цвета", () => {
+  it("при двух ответивших показывает цвет команды и alias-цвета", () => {
     const view = buildLeaderDashboardView(
       baseInput({
-        members: [member("a", 4), member("b", 4), member("c", 4), member("d", 4)],
+        members: [member("a", 4), member("b", 4)],
         leaderRating: { avgScore: 4.1, answersCount: 4 },
       }),
     );
@@ -94,9 +92,9 @@ describe("buildLeaderDashboardView", () => {
 
     if (view.traffic.status !== "OK") throw new Error("ожидался OK");
 
-    expect(view.traffic.respondents).toBe(4);
+    expect(view.traffic.respondents).toBe(2);
     expect(view.traffic.teamColor).toBe("GREEN");
-    expect(view.traffic.members).toHaveLength(4);
+    expect(view.traffic.members).toHaveLength(2);
     expect(view.leaderRating).toEqual({ status: "OK", avgScore: 4.1, answersCount: 4 });
   });
 

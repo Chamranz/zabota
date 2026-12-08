@@ -6,6 +6,7 @@ import { BrandAvatar, BrandIcon } from "@/components/brand/brand-image";
 import { DeleteAccountForm } from "@/components/consent/delete-account-form";
 import { RevokeConsentForm } from "@/components/consent/revoke-consent-form";
 import { AccountShareToggle } from "@/components/instruments/account-share-toggle";
+import { INSTRUMENT_TEXTS } from "@/content/instruments/texts";
 import { NotificationSettingsForm } from "@/components/notifications/notification-settings-form";
 import { TelegramLink } from "@/components/notifications/telegram-link";
 import { SurveyBanner } from "@/components/survey/survey-banner";
@@ -188,11 +189,19 @@ export default async function ProfilePage() {
         </div>
       </section>
 
-      {accountSharing.ok ? (
+      {team?.role === "MEMBER" && accountSharing.ok ? (
         <AccountShareToggle
           total={accountSharing.data.total}
           shared={accountSharing.data.shared}
+          hasCompleted={accountSharing.data.hasCompleted}
         />
+      ) : team?.role === "LEADER" ? (
+        <section className="animate-rise rounded-2xl bg-brand-surface p-6 shadow-[var(--shadow-card)]">
+          <h2 className="text-xl">{INSTRUMENT_TEXTS.accountShareTitle}</h2>
+          <p className="mt-2 text-base text-brand-indigo/80">
+            {INSTRUMENT_TEXTS.accountShareLeaderNote}
+          </p>
+        </section>
       ) : null}
 
       <VisibilityMatrix />

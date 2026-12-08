@@ -8,6 +8,10 @@ import {
   type TeamRoleMapView,
 } from "@/core/instruments/leader-view";
 import { isShareable } from "@/core/instruments/rules";
+import {
+  buildSharedMemberProfilesView,
+  type SharedMemberProfileView,
+} from "@/core/instruments/shared-member-view";
 import { scoreInstrument, type AxisScore } from "@/core/instruments/scoring";
 import type { InstrumentBand } from "@/core/instruments/types";
 import { DEFAULT_SCORING_CONFIG } from "@/core/scoring/config";
@@ -34,14 +38,14 @@ import {
   findLatestCompletedAttempt,
   findScoresForAttempt,
   findShare,
-  findShareableInstrumentIds,
+  findShareableInstrumentIdsWithCompletedAttempts,
   findSharesForUser,
   setSharesForInstruments,
   upsertAnswer,
   upsertShare,
   type InstrumentInterpretationRecord,
 } from "@/db/instrument/repository";
-import { findSharedProfiles } from "@/db/instrument/leader-repository";
+import { findSharedMemberProfiles, findSharedProfiles } from "@/db/instrument/leader-repository";
 import { prisma } from "@/db/prisma";
 import { ensureInstrumentAdviceForAttempt } from "./advice";
 import { getActorContext } from "../auth/actor";
@@ -62,6 +66,7 @@ export type InstrumentErrorCode =
   | "NOT_FOUND"
   | "LEADER_ONLY"
   | "FORBIDDEN"
+  | "NOT_APPLICABLE"
   | "NOT_IN_PROGRESS"
   | "INCOMPLETE"
   | "INVALID_ANSWER"
@@ -81,6 +86,7 @@ const ERROR_MESSAGES: Record<InstrumentErrorCode, string> = {
   NOT_FOUND: "Тест не найден.",
   LEADER_ONLY: "Этот тест доступен только руководителю.",
   FORBIDDEN: "Нет доступа к этой попытке.",
+  NOT_APPLICABLE: "Открыть профиль руководителю может только сотрудник.",
   NOT_IN_PROGRESS: "Тест уже завершён.",
   INCOMPLETE: "Ответь на все вопросы, прежде чем завершать.",
   INVALID_ANSWER: "Недопустимый ответ.",
@@ -106,6 +112,16 @@ async function requireConsent<T>(userId: string): Promise<InstrumentResult<T> | 
   const consent = await getActiveConsent(userId);
 
   return consent ? null : error<T>("NO_CONSENT");
+}
+
+/**
+ * Шаринг доступен только сотруднику (`Membership.role === MEMBER`).
+ * Руководитель не открывает профиль «руководителю» — это не имеет смысла.
+ */
+async function requireMemberActor<T>(userId: string): Promise<InstrumentResult<T> | null> {
+  const actor = await getActorContext(userId);
+
+  return !actor || actor.role !== "MEMBER" ? error<T>("NOT_APPLICABLE") : null;
 }
 
 /** Каталог активных методик с состоянием текущего пользователя. */
@@ -328,6 +344,8 @@ export async function getInstrumentResult(
 
   if (!attempt) return error("NO_RESULT");
 
+  const actor = await getActorContext(userId);
+
   const [scoreRecords, interpretations, share] = await Promise.all([
     findScoresForAttempt(attempt.id),
     findInstrumentInterpretations(instrument.id, instrument.version),
@@ -375,7 +393,7 @@ export async function getInstrumentResult(
       completedAt: attempt.completedAt?.toISOString() ?? null,
       axes: axisResults,
       advice,
-      shareable: isShareable(instrument.visibility),
+      shareable: isShareable(instrument.visibility) && actor?.role === "MEMBER",
       sharedWithLeader: share?.sharedWithLeader ?? false,
     },
   };
@@ -389,6 +407,9 @@ export async function setInstrumentShare(
 ): Promise<InstrumentResult<{ sharedWithLeader: boolean }>> {
   const denied = await requireConsent<{ sharedWithLeader: boolean }>(userId);
   if (denied) return denied;
+
+  const guard = await requireMemberActor<{ sharedWithLeader: boolean }>(userId);
+  if (guard) return guard;
 
   const instrument = await findInstrumentByKey(instrumentKey);
 
@@ -488,12 +509,17 @@ export async function getLeaderTeamRoles(
   return { ok: true, data: view };
 }
 
-/** Состояние «открытости аккаунта»: сколько открыто из доступных методик. */
+/**
+ * Состояние «открытости аккаунта». `total` — только методики с завершённой
+ * попыткой, которые реально можно открыть. Если таких нет, `hasCompleted` =
+ * false, и UI показывает подсказку «пройди тесты».
+ */
 export interface AccountSharingState {
   total: number;
   shared: number;
   allShared: boolean;
   anyShared: boolean;
+  hasCompleted: boolean;
 }
 
 /** Текущее состояние bulk-переключателя «открыть профиль руководителю». */
@@ -504,7 +530,7 @@ export async function getAccountSharing(
   if (denied) return denied;
 
   const [instrumentIds, shares] = await Promise.all([
-    findShareableInstrumentIds(),
+    findShareableInstrumentIdsWithCompletedAttempts(userId),
     findSharesForUser(userId),
   ]);
 
@@ -520,14 +546,15 @@ export async function getAccountSharing(
       shared,
       allShared: instrumentIds.length > 0 && shared === instrumentIds.length,
       anyShared: shared > 0,
+      hasCompleted: instrumentIds.length > 0,
     },
   };
 }
 
 /**
- * Bulk-операция «открыть/закрыть профиль руководителю»: один статус сразу для
- * всех методик с видимостью `SELF_OR_SHARED`. Per-instrument переключатели
- * остаются и могут переопределить статус позже.
+ * Bulk-операция «открыть/закрыть профиль руководителю». Открываем только
+ * методики с завершённой попыткой: незавершённый тест ничего не добавит в
+ * открытый профиль. Доступно только сотруднику.
  */
 export async function setAccountSharing(
   userId: string,
@@ -536,9 +563,46 @@ export async function setAccountSharing(
   const denied = await requireConsent<AccountSharingState>(userId);
   if (denied) return denied;
 
-  const instrumentIds = await findShareableInstrumentIds();
+  const guard = await requireMemberActor<AccountSharingState>(userId);
+  if (guard) return guard;
+
+  const instrumentIds = await findShareableInstrumentIdsWithCompletedAttempts(userId);
 
   await setSharesForInstruments(userId, instrumentIds, sharedWithLeader);
 
   return getAccountSharing(userId);
+}
+
+/**
+ * Открытые профили участников команды для руководителя. Без порога: это
+ * добровольно открытые профили. Только псевдонимы, оси, баллы и интерпретации,
+ * без `userId`/`email`/`membershipId`. Доступ — только руководителю своей команды.
+ */
+export async function getLeaderSharedProfiles(
+  leaderId: string,
+): Promise<InstrumentResult<SharedMemberProfileView[]>> {
+  const denied = await requireConsent<SharedMemberProfileView[]>(leaderId);
+  if (denied) return denied;
+
+  const actor = await getActorContext(leaderId);
+
+  if (!actor || !actor.teamId || !can(actor, "view:team_roles", { teamId: actor.teamId })) {
+    return error("FORBIDDEN");
+  }
+
+  const records = await findSharedMemberProfiles(actor.teamId);
+
+  const axesByInstrumentKey = new Map(
+    records.flatMap((record) =>
+      record.instruments.map((instrument) => {
+        const descriptor = findInstrument(instrument.key);
+
+        return [instrument.key, descriptor?.axes ?? []] as const;
+      }),
+    ),
+  );
+
+  const view = buildSharedMemberProfilesView({ profiles: records, axesByInstrumentKey });
+
+  return { ok: true, data: view };
 }

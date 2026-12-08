@@ -235,12 +235,12 @@ describeDb("кабинет руководителя на реальной БД",
     }
   });
 
-  it("при 3 ответивших не показывает цветов и средней оценки", async () => {
+  it("при одном ответившем не показывает цветов и средней оценки", async () => {
     const fixture = await setupTeam(4);
     const now = new Date();
 
     try {
-      await startAndSubmit(fixture, 3, 4, now);
+      await startAndSubmit(fixture, 1, 4, now);
 
       const dashboard = await getLeaderDashboard(fixture.leaderId, now);
 
@@ -248,10 +248,10 @@ describeDb("кабинет руководителя на реальной БД",
 
       expect(dashboard.traffic).toEqual({
         status: "INSUFFICIENT_DATA",
-        respondents: 3,
-        required: 4,
+        respondents: 1,
+        required: 2,
       });
-      expect(dashboard.leaderRating).toEqual({ status: "INSUFFICIENT_DATA", required: 4 });
+      expect(dashboard.leaderRating).toEqual({ status: "INSUFFICIENT_DATA", required: 2 });
       expect(dashboard.steps).toHaveLength(0);
     } finally {
       await cleanup(fixture);

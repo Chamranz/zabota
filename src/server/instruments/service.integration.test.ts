@@ -12,6 +12,7 @@ import {
   getInstrumentCatalog,
   getInstrumentResult,
   getLeaderRoleMap,
+  getLeaderSharedProfiles,
   getLeaderTeamProfile,
   getLeaderTeamRoles,
   saveInstrumentAnswer,
@@ -450,33 +451,32 @@ describeDb("психологические тесты на реальной БД
     }
   });
 
-  it("карта ролей скрыта при 3 открытых профилях и видна при 4", async () => {
-    const fixture = await setupTeam(4);
+  it("карта ролей скрыта при 1 открытом профиле и видна при 2", async () => {
+    const fixture = await setupTeam(3);
 
     try {
-      for (const memberId of fixture.memberIds.slice(0, 3)) {
-        await shareBigFive(memberId);
-      }
+      const first = fixture.memberIds[0];
+      const second = fixture.memberIds[1];
+      if (!first || !second) throw new Error("нет участников");
 
-      const three = await getLeaderRoleMap(fixture.leaderId);
-      expect(three.ok).toBe(true);
-      if (!three.ok) throw new Error(three.message);
-      expect(three.data.status).toBe("INSUFFICIENT_DATA");
+      await shareBigFive(first);
 
-      const fourth = fixture.memberIds[3];
-      if (!fourth) throw new Error("нет четвёртого участника");
+      const one = await getLeaderRoleMap(fixture.leaderId);
+      expect(one.ok).toBe(true);
+      if (!one.ok) throw new Error(one.message);
+      expect(one.data.status).toBe("INSUFFICIENT_DATA");
 
-      await shareBigFive(fourth);
+      await shareBigFive(second);
 
-      const four = await getLeaderRoleMap(fixture.leaderId);
-      if (!four.ok) throw new Error(four.message);
-      expect(four.data.status).toBe("OK");
-      if (four.data.status !== "OK") throw new Error("ожидалась карта ролей");
-      expect(four.data.sharedCount).toBe(4);
-      expect(four.data.profiles).toHaveLength(4);
+      const two = await getLeaderRoleMap(fixture.leaderId);
+      if (!two.ok) throw new Error(two.message);
+      expect(two.data.status).toBe("OK");
+      if (two.data.status !== "OK") throw new Error("ожидалась карта ролей");
+      expect(two.data.sharedCount).toBe(2);
+      expect(two.data.profiles).toHaveLength(2);
 
       // Закрытие одного профиля снова уводит карту ниже порога.
-      const closed = await setInstrumentShare(fourth, "big-five-ipip", false);
+      const closed = await setInstrumentShare(second, "big-five-ipip", false);
       expect(closed.ok).toBe(true);
 
       const back = await getLeaderRoleMap(fixture.leaderId);
@@ -484,7 +484,7 @@ describeDb("психологические тесты на реальной БД
       expect(back.data.status).toBe("INSUFFICIENT_DATA");
 
       // Сотрудник не получает карту ролей.
-      const memberView = await getLeaderRoleMap(fixture.memberIds[0] ?? "");
+      const memberView = await getLeaderRoleMap(first);
       expect(memberView.ok).toBe(false);
       if (memberView.ok) throw new Error("сотруднику карта недоступна");
       expect(memberView.code).toBe("FORBIDDEN");
@@ -537,89 +537,185 @@ describeDb("психологические тесты на реальной БД
     }
   });
 
-  it("bulk-переключатель открывает и закрывает все SELF_OR_SHARED методики", async () => {
+  it("bulk-переключатель открывает только завершённые методики и не работает без результатов", async () => {
     const fixture = await setup();
 
     try {
+      // Без завершённых тестов открывать нечего — UI покажет подсказку.
+      const empty = await getAccountSharing(fixture.memberId);
+      if (!empty.ok) throw new Error(empty.message);
+      expect(empty.data.total).toBe(0);
+      expect(empty.data.hasCompleted).toBe(false);
+
+      // Незавершённая попытка не считается открываемой.
+      await getInstrumentAttemptState(fixture.memberId, "big-five-ipip");
+
+      const stillEmpty = await getAccountSharing(fixture.memberId);
+      if (!stillEmpty.ok) throw new Error(stillEmpty.message);
+      expect(stillEmpty.data.hasCompleted).toBe(false);
+
+      // Завершаем и закрываем две shareable-методики, чтобы проверить bulk.
+      await shareInstrument(fixture.memberId, "big-five-ipip");
+      await shareInstrument(fixture.memberId, "team-roles");
+      await setInstrumentShare(fixture.memberId, "big-five-ipip", false);
+      await setInstrumentShare(fixture.memberId, "team-roles", false);
+
       const before = await getAccountSharing(fixture.memberId);
-
       if (!before.ok) throw new Error(before.message);
-
+      expect(before.data.hasCompleted).toBe(true);
       expect(before.data.total).toBeGreaterThanOrEqual(2);
       expect(before.data.allShared).toBe(false);
 
       const opened = await setAccountSharing(fixture.memberId, true);
-
       if (!opened.ok) throw new Error(opened.message);
-
       expect(opened.data.allShared).toBe(true);
       expect(opened.data.shared).toBe(opened.data.total);
 
       const shares = await prisma.instrumentShare.findMany({
-        where: { userId: fixture.memberId },
+        where: { userId: fixture.memberId, sharedWithLeader: true },
       });
-
       expect(shares).toHaveLength(opened.data.total);
-      expect(shares.every((share) => share.sharedWithLeader)).toBe(true);
 
       const closed = await setAccountSharing(fixture.memberId, false);
-
       if (!closed.ok) throw new Error(closed.message);
-
       expect(closed.data.anyShared).toBe(false);
 
       const after = await prisma.instrumentShare.findMany({
         where: { userId: fixture.memberId },
       });
-
       expect(after.every((share) => !share.sharedWithLeader)).toBe(true);
     } finally {
       await cleanup(fixture);
     }
   });
 
-  it("профиль команды и командные роли скрыты при 3 и видны при 4 открытых профилях", async () => {
-    const fixture = await setupTeam(4);
+  it("руководитель не может открыть или закрыть шаринг", async () => {
+    const fixture = await setup();
 
     try {
-      for (const memberId of fixture.memberIds.slice(0, 3)) {
-        await shareBigFive(memberId);
-        await shareInstrument(memberId, "team-roles");
-      }
+      const perInstrument = await setInstrumentShare(fixture.leaderId, "big-five-ipip", true);
+      expect(perInstrument.ok).toBe(false);
+      if (perInstrument.ok) throw new Error("руководитель не должен открывать профиль");
+      expect(perInstrument.code).toBe("NOT_APPLICABLE");
 
-      const threeProfile = await getLeaderTeamProfile(fixture.leaderId);
-      if (!threeProfile.ok) throw new Error(threeProfile.message);
-      expect(threeProfile.data.status).toBe("INSUFFICIENT_DATA");
+      const bulk = await setAccountSharing(fixture.leaderId, true);
+      expect(bulk.ok).toBe(false);
+      if (bulk.ok) throw new Error("руководитель не должен открывать профиль");
+      expect(bulk.code).toBe("NOT_APPLICABLE");
 
-      const threeRoles = await getLeaderTeamRoles(fixture.leaderId);
-      if (!threeRoles.ok) throw new Error(threeRoles.message);
-      expect(threeRoles.data.status).toBe("INSUFFICIENT_DATA");
+      const shares = await prisma.instrumentShare.count({ where: { userId: fixture.leaderId } });
+      expect(shares).toBe(0);
+    } finally {
+      await cleanup(fixture);
+    }
+  });
 
-      const fourth = fixture.memberIds[3];
-      if (!fourth) throw new Error("нет четвёртого участника");
+  it("профиль команды и командные роли скрыты при 1 и видны при 2 открытых профилях", async () => {
+    const fixture = await setupTeam(3);
 
-      await shareBigFive(fourth);
-      await shareInstrument(fourth, "team-roles");
+    try {
+      const first = fixture.memberIds[0];
+      const second = fixture.memberIds[1];
+      if (!first || !second) throw new Error("нет участников");
 
-      const fourProfile = await getLeaderTeamProfile(fixture.leaderId);
-      if (!fourProfile.ok) throw new Error(fourProfile.message);
-      expect(fourProfile.data.status).toBe("OK");
-      if (fourProfile.data.status !== "OK") throw new Error("ожидался профиль команды");
-      expect(fourProfile.data.sharedCount).toBe(4);
-      expect(fourProfile.data.axes).toHaveLength(5);
-      expect(JSON.stringify(fourProfile.data)).not.toMatch(/email|userId|aliasLabel/i);
+      await shareBigFive(first);
+      await shareInstrument(first, "team-roles");
 
-      const fourRoles = await getLeaderTeamRoles(fixture.leaderId);
-      if (!fourRoles.ok) throw new Error(fourRoles.message);
-      expect(fourRoles.data.status).toBe("OK");
+      const oneProfile = await getLeaderTeamProfile(fixture.leaderId);
+      if (!oneProfile.ok) throw new Error(oneProfile.message);
+      expect(oneProfile.data.status).toBe("INSUFFICIENT_DATA");
+
+      const oneRoles = await getLeaderTeamRoles(fixture.leaderId);
+      if (!oneRoles.ok) throw new Error(oneRoles.message);
+      expect(oneRoles.data.status).toBe("INSUFFICIENT_DATA");
+
+      await shareBigFive(second);
+      await shareInstrument(second, "team-roles");
+
+      const twoProfile = await getLeaderTeamProfile(fixture.leaderId);
+      if (!twoProfile.ok) throw new Error(twoProfile.message);
+      expect(twoProfile.data.status).toBe("OK");
+      if (twoProfile.data.status !== "OK") throw new Error("ожидался профиль команды");
+      expect(twoProfile.data.sharedCount).toBe(2);
+      expect(twoProfile.data.axes).toHaveLength(5);
+      expect(JSON.stringify(twoProfile.data)).not.toMatch(/email|userId|aliasLabel/i);
+
+      const twoRoles = await getLeaderTeamRoles(fixture.leaderId);
+      if (!twoRoles.ok) throw new Error(twoRoles.message);
+      expect(twoRoles.data.status).toBe("OK");
 
       // Сотруднику профиль команды и командные роли недоступны.
-      const memberProfile = await getLeaderTeamProfile(fixture.memberIds[0] ?? "");
+      const memberProfile = await getLeaderTeamProfile(first);
       expect(memberProfile.ok).toBe(false);
       if (memberProfile.ok) throw new Error("сотруднику профиль команды недоступен");
       expect(memberProfile.code).toBe("FORBIDDEN");
     } finally {
       await cleanupTeam(fixture);
+    }
+  });
+
+  it("открытый профиль сотрудника виден руководителю и исчезает при закрытии", async () => {
+    const fixture = await setupTeam(2);
+
+    try {
+      const first = fixture.memberIds[0];
+      const second = fixture.memberIds[1];
+      if (!first || !second) throw new Error("нет участников");
+
+      await shareBigFive(first);
+
+      const one = await getLeaderSharedProfiles(fixture.leaderId);
+      expect(one.ok).toBe(true);
+      if (!one.ok) throw new Error(one.message);
+      expect(one.data).toHaveLength(1);
+      expect(one.data[0]?.instruments[0]?.key).toBe("big-five-ipip");
+      expect(one.data[0]?.instruments[0]?.axes).toHaveLength(5);
+      expect(JSON.stringify(one.data)).not.toMatch(/email|userId|membershipId/i);
+
+      await shareBigFive(second);
+
+      const two = await getLeaderSharedProfiles(fixture.leaderId);
+      if (!two.ok) throw new Error(two.message);
+      expect(two.data).toHaveLength(2);
+
+      // Закрытие убирает участника из открытых профилей.
+      await setInstrumentShare(first, "big-five-ipip", false);
+
+      const afterClose = await getLeaderSharedProfiles(fixture.leaderId);
+      if (!afterClose.ok) throw new Error(afterClose.message);
+      expect(afterClose.data).toHaveLength(1);
+
+      // Сотрудник не получает открытые профили.
+      const memberView = await getLeaderSharedProfiles(first);
+      expect(memberView.ok).toBe(false);
+      if (memberView.ok) throw new Error("сотруднику открытые профили недоступны");
+      expect(memberView.code).toBe("FORBIDDEN");
+    } finally {
+      await cleanupTeam(fixture);
+    }
+  });
+
+  it("руководитель не видит открытые профили чужой команды", async () => {
+    const teamA = await setupTeam(1);
+    const teamB = await setupTeam(1);
+
+    try {
+      const memberA = teamA.memberIds[0];
+      if (!memberA) throw new Error("нет участника");
+
+      await shareBigFive(memberA);
+
+      const viewB = await getLeaderSharedProfiles(teamB.leaderId);
+      expect(viewB.ok).toBe(true);
+      if (!viewB.ok) throw new Error(viewB.message);
+      expect(viewB.data).toHaveLength(0);
+
+      const viewA = await getLeaderSharedProfiles(teamA.leaderId);
+      if (!viewA.ok) throw new Error(viewA.message);
+      expect(viewA.data).toHaveLength(1);
+    } finally {
+      await cleanupTeam(teamA);
+      await cleanupTeam(teamB);
     }
   });
 });

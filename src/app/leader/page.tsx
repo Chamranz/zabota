@@ -9,6 +9,7 @@ import { HELP_SIGNAL_TEXTS } from "@/content/help-signal";
 import { RECOMMENDATION_CATEGORIES } from "@/content/instruments/recommendation-categories";
 import {
   LEADER_RECOMMENDATIONS_TEXTS,
+  OPEN_PROFILES_TEXTS,
   ROLE_MAP_TEXTS,
   TEAM_PROFILE_TEXTS,
   TEAM_ROLES_QUESTIONNAIRE_TEXTS,
@@ -17,6 +18,7 @@ import { LEADER_TEXTS } from "@/content/leader";
 import { COLOR_LABELS, DIRECTION_LABELS } from "@/content/result";
 import type { LeaderHelpSignalView } from "@/core/help-signal/types";
 import type { TeamProfileView, TeamRoleMapView } from "@/core/instruments/leader-view";
+import type { SharedMemberProfileView } from "@/core/instruments/shared-member-view";
 import { selectRecommendationCategories } from "@/core/instruments/recommendations";
 import type { TrafficColor } from "@/core/scoring/types";
 import { aliasAvatar } from "@/core/team/alias-icons";
@@ -25,6 +27,7 @@ import { getCurrentUser } from "@/server/auth/current-user";
 import { getLeaderHelpSignals } from "@/server/help-signal/service";
 import {
   getLeaderRoleMap,
+  getLeaderSharedProfiles,
   getLeaderTeamProfile,
   getLeaderTeamRoles,
 } from "@/server/instruments/service";
@@ -264,6 +267,77 @@ function TeamRolesSection({ view }: { view: TeamRoleMapView | null }) {
   );
 }
 
+function OpenProfilesSection({ profiles }: { profiles: SharedMemberProfileView[] }) {
+  return (
+    <section
+      aria-labelledby="open-profiles"
+      className="flex flex-col gap-3 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]"
+    >
+      <h2 id="open-profiles" className="text-xl">
+        {OPEN_PROFILES_TEXTS.title}
+      </h2>
+      <p className="text-sm text-brand-indigo/70">{OPEN_PROFILES_TEXTS.hint}</p>
+
+      {profiles.length > 0 ? (
+        <ul className="flex flex-col gap-3">
+          {profiles.map((profile) => (
+            <li
+              key={profile.aliasLabel}
+              className="flex flex-col gap-3 rounded-md border border-brand-indigo/10 px-4 py-3"
+            >
+              <span className="flex items-center gap-2 text-base font-medium">
+                <BrandAvatar
+                  kind={aliasAvatar(profile.aliasLabel).kind}
+                  name={aliasAvatar(profile.aliasLabel).name}
+                  alt={profile.aliasLabel}
+                  size={44}
+                />
+                <span>{profile.aliasLabel}</span>
+              </span>
+
+              {profile.instruments.map((instrument) => (
+                <div key={instrument.key} className="flex flex-col gap-2">
+                  <h3 className="text-base">{instrument.title}</h3>
+                  <ul className="flex flex-col gap-2">
+                    {instrument.axes.map((axis) => (
+                      <li key={`${instrument.key}-${axis.axis}`} className="flex flex-col gap-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="text-sm font-medium text-brand-indigo">
+                            {axis.label}
+                          </span>
+                          <span className="text-sm text-brand-indigo/60">
+                            {OPEN_PROFILES_TEXTS.scoreLabel} {axis.normalized}%
+                            {axis.band ? ` · ${axis.band}` : ""}
+                          </span>
+                        </div>
+                        <div
+                          className="h-2 w-full overflow-hidden rounded-full bg-brand-indigo/10"
+                          role="img"
+                          aria-label={`${axis.label}: ${axis.normalized}%`}
+                        >
+                          <div
+                            className="h-full rounded-full bg-brand-blue"
+                            style={{ width: `${axis.normalized}%` }}
+                          />
+                        </div>
+                        {axis.bandText ? (
+                          <p className="text-sm text-brand-indigo/80">{axis.bandText}</p>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-base text-brand-indigo/70">{OPEN_PROFILES_TEXTS.empty}</p>
+      )}
+    </section>
+  );
+}
+
 function RecommendationsSection() {
   const categories = selectRecommendationCategories(RECOMMENDATION_CATEGORIES, "LEADER");
 
@@ -330,18 +404,26 @@ export default async function LeaderPage() {
     redirect("/profile");
   }
 
-  const [dashboard, signals, roleMapResult, teamProfileResult, teamRolesResult] =
-    await Promise.all([
-      getLeaderDashboard(user.id),
-      getLeaderHelpSignals(user.id),
-      getLeaderRoleMap(user.id),
-      getLeaderTeamProfile(user.id),
-      getLeaderTeamRoles(user.id),
-    ]);
+  const [
+    dashboard,
+    signals,
+    roleMapResult,
+    teamProfileResult,
+    teamRolesResult,
+    openProfilesResult,
+  ] = await Promise.all([
+    getLeaderDashboard(user.id),
+    getLeaderHelpSignals(user.id),
+    getLeaderRoleMap(user.id),
+    getLeaderTeamProfile(user.id),
+    getLeaderTeamRoles(user.id),
+    getLeaderSharedProfiles(user.id),
+  ]);
 
   const roleMap = roleMapResult.ok ? roleMapResult.data : null;
   const teamProfile = teamProfileResult.ok ? teamProfileResult.data : null;
   const teamRoles = teamRolesResult.ok ? teamRolesResult.data : null;
+  const openProfiles = openProfilesResult.ok ? openProfilesResult.data : [];
 
   if (!dashboard) {
     return (
@@ -401,6 +483,8 @@ export default async function LeaderPage() {
       <TeamProfileSection view={teamProfile} />
 
       <TeamRolesSection view={teamRoles} />
+
+      <OpenProfilesSection profiles={openProfiles} />
 
       <section
         aria-labelledby="team-traffic"

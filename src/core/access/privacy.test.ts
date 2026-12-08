@@ -61,17 +61,13 @@ describe("buildLeaderTeamView", () => {
     scores: [score("TASKS", raw), score("TEAM", raw)],
   });
 
-  it("не показывает цвета при трёх ответивших", () => {
-    const view = buildLeaderTeamView([
-      memberInput("Выдра", 2),
-      memberInput("Тигр", 2),
-      memberInput("Зебра", 2),
-    ]);
+  it("не показывает цвета при одном ответившем", () => {
+    const view = buildLeaderTeamView([memberInput("Выдра", 2)]);
 
     expect(view).toEqual({
       status: "INSUFFICIENT_DATA",
-      respondents: 3,
-      required: 4,
+      respondents: 1,
+      required: 2,
       members: [],
     });
   });
@@ -124,8 +120,6 @@ describe("buildLeaderTeamView", () => {
   it("исключает результат руководителя из числа ответивших", () => {
     const view = buildLeaderTeamView([
       memberInput("Выдра", 2),
-      memberInput("Тигр", 2),
-      memberInput("Зебра", 2),
       { ...memberInput("Руководитель", 5), isLeaderSelf: true },
     ]);
 

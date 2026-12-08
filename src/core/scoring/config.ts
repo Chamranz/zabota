@@ -9,7 +9,12 @@ export interface ScoringConfig {
   greenMin: number;
   /** От какого балла зона жёлтая; ниже — красная. */
   yellowMin: number;
-  /** Минимум ответивших, иначе данные не показываем. */
+  /**
+   * Минимум ответивших/открытых профилей, иначе данные не показываем.
+   *
+   * Осознанное продуктовое решение: порог снижен с 4 до 2 (запрос заказчика).
+   * Инвариант «агрегаты только при 4+» заменён на «агрегаты только при 2+».
+   */
   minRespondents: number;
 }
 
@@ -22,7 +27,7 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
   scaleMax: 5,
   greenMin: 3.5,
   yellowMin: 2.5,
-  minRespondents: 4,
+  minRespondents: 2,
 };
 
 /** Блок «Я и руководитель» не входит в личный цвет. */

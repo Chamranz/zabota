@@ -316,6 +316,27 @@ export async function findShareableInstrumentIds(
 }
 
 /**
+ * Активные `SELF_OR_SHARED`-методики, по которым у пользователя есть завершённая
+ * попытка. Только их имеет смысл открывать руководителю: незавершённый тест
+ * ничего не добавляет в открытый профиль и раньше приводил к «открыто, но пусто».
+ */
+export async function findShareableInstrumentIdsWithCompletedAttempts(
+  userId: string,
+  db: InstrumentDb = prisma,
+): Promise<string[]> {
+  const instruments = await db.instrument.findMany({
+    where: {
+      isActive: true,
+      visibility: "SELF_OR_SHARED",
+      attempts: { some: { userId, status: "COMPLETED" } },
+    },
+    select: { id: true },
+  });
+
+  return instruments.map((instrument) => instrument.id);
+}
+
+/**
  * Массовое открытие/закрытие аккаунта: один статус сразу для всех методик с
  * видимостью `SELF_OR_SHARED`. Индивидуальные переключатели остаются и могут
  * быть переопределены позже.
