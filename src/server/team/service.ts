@@ -19,6 +19,7 @@ import { findLeaderTeamOverview } from "@/db/team/leader-repository";
 import { prisma } from "@/db/prisma";
 import { getEnv } from "../env";
 import { getIdentityKey } from "../privacy/identity-key";
+import { recomputeLeaderRatings } from "../survey/leader-ratings";
 
 export type TeamErrorCode =
   | "INVALID_SETTINGS"
@@ -30,6 +31,9 @@ export type TeamErrorCode =
   | "INVITE_REVOKED"
   | "TEAM_FULL"
   | "ALIAS_UNAVAILABLE"
+  | "ALREADY_IN_TEAM"
+  | "LEADER_CANNOT_LEAVE"
+  | "NOT_IN_TEAM"
   | "INTERNAL";
 
 export interface TeamError {
@@ -394,6 +398,24 @@ export async function acceptInvite(input: {
             };
           }
 
+          // Один человек — одна активная команда: чтобы вступить в новую,
+          // нужно сначала покинуть текущую.
+          const otherActive = await tx.membership.findFirst({
+            where: {
+              userId: input.userId,
+              status: "ACTIVE",
+              teamId: { not: team.id },
+            },
+            select: { id: true },
+          });
+
+          if (otherActive) {
+            throw new TeamServiceError(
+              "ALREADY_IN_TEAM",
+              "Ты уже состоишь в команде. Сначала покинь её, чтобы вступить в новую",
+            );
+          }
+
           const activeCount = await tx.membership.count({
             where: { teamId: team.id, status: "ACTIVE" },
           });
@@ -506,6 +528,76 @@ export async function acceptInvite(input: {
   }
 
   return fail("INTERNAL", "Не удалось завершить вступление. Попробуй ещё раз.");
+}
+
+export interface LeaveTeamResult {
+  left: boolean;
+  teamId: string;
+}
+
+/**
+ * Выход сотрудника из команды, чтобы вступить в новую.
+ *
+ * - только для `MEMBER`: руководитель владеет командой и не может её покинуть;
+ * - удаляет связку «имя ↔ псевдоним» (псевдоним освобождается, участник
+ *   исчезает из состава и открытых профилей) и его сигналы помощи;
+ * - помечает участие `REVOKED` — так `getActorContext` перестаёт считать эту
+ *   команду текущей, и человек может принять новое приглашение;
+ * - пересчитывает `LeaderRating`, чтобы средняя оценка отражала текущий состав.
+ *
+ * Ответы и личные результаты сотрудника не удаляются: агрегаты и счётчики
+ * руководителя отбираются только по `ACTIVE`-участникам.
+ */
+export async function leaveTeam(userId: string): Promise<TeamResult<LeaveTeamResult>> {
+  const membership = await prisma.membership.findFirst({
+    where: { userId, status: "ACTIVE" },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, teamId: true, role: true },
+  });
+
+  if (!membership) {
+    return fail("NOT_IN_TEAM", "Ты не состоишь в команде");
+  }
+
+  if (membership.role === "LEADER") {
+    return fail(
+      "LEADER_CANNOT_LEAVE",
+      "Руководитель не может покинуть свою команду",
+    );
+  }
+
+  const now = new Date();
+
+  await prisma.$transaction(async (tx) => {
+    // Связка «имя ↔ псевдоним» — персональные данные: при выходе удаляется,
+    // псевдоним возвращается в набор и может достаться новому участнику.
+    await tx.aliasAssignment.deleteMany({ where: { membershipId: membership.id } });
+    await tx.helpSignal.deleteMany({ where: { membershipId: membership.id } });
+
+    await tx.membership.update({
+      where: { id: membership.id },
+      data: { status: "REVOKED", revokedAt: now },
+    });
+
+    const submissions = await tx.submission.findMany({
+      where: { membershipId: membership.id },
+      select: { cycleId: true },
+    });
+    const cycleIds = [...new Set(submissions.map((submission) => submission.cycleId))];
+
+    await recomputeLeaderRatings(tx, cycleIds);
+
+    await tx.auditLog.create({
+      data: {
+        event: "team.member_left",
+        actorId: userId,
+        entity: "Membership",
+        meta: { teamId: membership.teamId },
+      },
+    });
+  });
+
+  return ok({ left: true, teamId: membership.teamId });
 }
 
 /**

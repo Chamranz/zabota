@@ -6,6 +6,7 @@ import { BrandAvatar, BrandIcon } from "@/components/brand/brand-image";
 import { RestartCycleButton } from "@/components/survey/restart-cycle-button";
 import { StartCycleButton } from "@/components/survey/start-cycle-button";
 import { InviteControls } from "@/components/team/invite-controls";
+import { LeaveTeamForm } from "@/components/team/leave-team-form";
 import { TeamSettingsForm } from "@/components/team/team-settings-form";
 import { nextCycleStart } from "@/core/survey/window";
 import { aliasAvatar, themeAvatar } from "@/core/team/alias-icons";
@@ -119,6 +120,17 @@ function MemberTeamRoster({ roster }: { roster: MemberTeamRosterView }) {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <h2 className="text-xl">Выход из команды</h2>
+        <p className="mt-2 text-sm text-brand-indigo/70">
+          Если хочешь перейти в другую команду, сначала покинь текущую. Потом открой
+          новую ссылку-приглашение.
+        </p>
+        <div className="mt-4">
+          <LeaveTeamForm />
+        </div>
       </section>
 
       <Link href="/profile" className="text-base underline">

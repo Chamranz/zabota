@@ -249,7 +249,8 @@ export async function findLeaderCycleSummary(
 
   const groups = await db.submission.groupBy({
     by: ["status"],
-    where: { cycleId: cycle.id },
+    // Только текущие ACTIVE-участники: покинувший команду не попадает в счётчик.
+    where: { cycleId: cycle.id, membership: { status: "ACTIVE" } },
     _count: { _all: true },
   });
 

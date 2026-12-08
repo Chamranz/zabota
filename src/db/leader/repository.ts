@@ -77,7 +77,8 @@ export async function findLeaderMemberScores(
   db: LeaderDb = prisma,
 ): Promise<LeaderMemberScoreRecord[]> {
   const submissions = await db.submission.findMany({
-    where: { cycleId, status: "SUBMITTED" },
+    // Только ACTIVE-участники: покинувший команду не влияет на светофор.
+    where: { cycleId, status: "SUBMITTED", membership: { status: "ACTIVE" } },
     orderBy: { startedAt: "asc" },
     select: {
       isLeaderSelf: true,

@@ -11,6 +11,7 @@ import {
   acceptInvite,
   createTeam,
   issueInvite,
+  leaveTeam,
   revokeInvite,
   updateTeamSettings,
 } from "./service";
@@ -223,4 +224,34 @@ export async function acceptInviteAction(
   }
 
   redirect("/consent?team=joined");
+}
+
+/**
+ * Выход сотрудника из команды. Доступно только сотруднику (не руководителю);
+ * после выхода можно принять новое приглашение.
+ */
+export async function leaveTeamAction(
+  _prevState: TeamActionState,
+  _formData: FormData,
+): Promise<TeamActionState> {
+  void _prevState;
+  void _formData;
+
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login?next=%2Fteam");
+  }
+
+  const result = await leaveTeam(user.id);
+
+  if (!result.ok) {
+    return errorState(result.message);
+  }
+
+  revalidatePath("/team");
+  revalidatePath("/profile");
+  revalidatePath("/leader");
+
+  redirect("/profile?team=left");
 }

@@ -34,8 +34,8 @@ export default async function NewTeamPage() {
         <p className="text-sm text-brand-indigo/60">Экран 6 · Создание команды</p>
         <h1 className="text-4xl">Заведи команду</h1>
         <p className="text-base text-brand-indigo/80">
-          Одна команда от 1 до 15 человек. Первый опрос станет доступен после одного
-          принятого приглашения.
+          Одна команда от 1 до 15 человек. Первый опрос станет доступен после двух
+          принятых приглашений.
         </p>
       </header>
 

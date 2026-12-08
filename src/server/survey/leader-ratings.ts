@@ -27,6 +27,8 @@ export async function recomputeLeaderRatings(
           cycleId,
           status: SubmissionStatus.SUBMITTED,
           isLeaderSelf: false,
+          // Оценка считается по текущему составу: ушедший участник не учитывается.
+          membership: { status: "ACTIVE" },
         },
       },
       _avg: { rawScore: true },

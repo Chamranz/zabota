@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { decryptIdentity } from "@/core/privacy/identity-crypto";
 import { prisma } from "@/db/prisma";
+import { getActorContext } from "../auth/actor";
 import {
   acceptInvite,
   createTeam,
   getMemberTeamRoster,
   getTeamOverview,
   issueInvite,
+  leaveTeam,
   revokeInvite,
 } from "./service";
 
@@ -268,6 +270,161 @@ describeDb("команда и приглашения на реальной БД"
       await prisma.user.deleteMany({
         where: { id: { in: [leader.id, stranger.id, ...members.map((m) => m.id)] } },
       });
+    }
+  });
+
+  it("сотрудник покидает команду, освобождает псевдоним и вступает в новую", async () => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const theme = await createTheme(suffix, ["Выдра", "Тигр", "Сова", "Лиса", "Кит", "Ёж"]);
+    const leaderA = await createUser("leave-leader-a", suffix);
+    const leaderB = await createUser("leave-leader-b", suffix);
+    const member = await createUser("leave-member", suffix);
+
+    try {
+      const teamA = await createTeam({
+        userId: leaderA.id,
+        name: "Команда A",
+        aliasThemeId: theme.id,
+        frequency: "MONTH",
+      });
+      if (!teamA.ok) throw new Error(teamA.message);
+
+      const inviteA = await issueInvite(leaderA.id);
+      if (!inviteA.ok) throw new Error(inviteA.message);
+
+      const acceptedA = await acceptInvite({ userId: member.id, token: inviteA.data.token });
+      expect(acceptedA.ok).toBe(true);
+
+      const membershipA = await prisma.membership.findUnique({
+        where: { teamId_userId: { teamId: teamA.data.teamId, userId: member.id } },
+        select: { id: true },
+      });
+      expect(membershipA).not.toBeNull();
+      expect(
+        await prisma.aliasAssignment.findUnique({ where: { membershipId: membershipA?.id ?? "" } }),
+      ).not.toBeNull();
+
+      const left = await leaveTeam(member.id);
+      expect(left.ok).toBe(true);
+
+      const membershipAfter = await prisma.membership.findUnique({
+        where: { teamId_userId: { teamId: teamA.data.teamId, userId: member.id } },
+      });
+      expect(membershipAfter?.status).toBe("REVOKED");
+      // Псевдоним освобождён и убран из состава/открытых профилей.
+      expect(
+        await prisma.aliasAssignment.findUnique({ where: { membershipId: membershipA?.id ?? "" } }),
+      ).toBeNull();
+
+      const rosterAfter = await getMemberTeamRoster(leaderA.id);
+      expect(rosterAfter?.members).toHaveLength(1);
+      expect(rosterAfter?.members[0]?.role).toBe("LEADER");
+
+      const overviewAfter = await getTeamOverview(leaderA.id);
+      expect(overviewAfter?.acceptedMembers).toBe(0);
+
+      // Теперь можно вступить в новую команду.
+      const teamB = await createTeam({
+        userId: leaderB.id,
+        name: "Команда B",
+        aliasThemeId: theme.id,
+        frequency: "MONTH",
+      });
+      if (!teamB.ok) throw new Error(teamB.message);
+
+      const inviteB = await issueInvite(leaderB.id);
+      if (!inviteB.ok) throw new Error(inviteB.message);
+
+      const acceptedB = await acceptInvite({ userId: member.id, token: inviteB.data.token });
+      expect(acceptedB.ok).toBe(true);
+      if (!acceptedB.ok) throw new Error(acceptedB.message);
+
+      const actor = await getActorContext(member.id);
+      expect(actor?.teamId).toBe(teamB.data.teamId);
+      expect(actor?.role).toBe("MEMBER");
+    } finally {
+      await prisma.team.deleteMany({ where: { ownerUserId: { in: [leaderA.id, leaderB.id] } } });
+      await prisma.aliasTheme.deleteMany({ where: { id: theme.id } });
+      await prisma.user.deleteMany({
+        where: { id: { in: [leaderA.id, leaderB.id, member.id] } },
+      });
+    }
+  });
+
+  it("нельзя вступить в новую команду, не покинув текущую", async () => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const theme = await createTheme(suffix, ["Выдра", "Тигр", "Сова", "Лиса", "Кит", "Ёж"]);
+    const leaderA = await createUser("block-leader-a", suffix);
+    const leaderB = await createUser("block-leader-b", suffix);
+    const member = await createUser("block-member", suffix);
+
+    try {
+      const teamA = await createTeam({
+        userId: leaderA.id,
+        name: "Команда A",
+        aliasThemeId: theme.id,
+        frequency: "MONTH",
+      });
+      if (!teamA.ok) throw new Error(teamA.message);
+      const teamB = await createTeam({
+        userId: leaderB.id,
+        name: "Команда B",
+        aliasThemeId: theme.id,
+        frequency: "MONTH",
+      });
+      if (!teamB.ok) throw new Error(teamB.message);
+
+      const inviteA = await issueInvite(leaderA.id);
+      if (!inviteA.ok) throw new Error(inviteA.message);
+      const acceptedA = await acceptInvite({ userId: member.id, token: inviteA.data.token });
+      expect(acceptedA.ok).toBe(true);
+
+      const inviteB = await issueInvite(leaderB.id);
+      if (!inviteB.ok) throw new Error(inviteB.message);
+
+      const blocked = await acceptInvite({ userId: member.id, token: inviteB.data.token });
+      expect(blocked.ok).toBe(false);
+      if (!blocked.ok) expect(blocked.code).toBe("ALREADY_IN_TEAM");
+
+      // После выхода вступление проходит.
+      expect((await leaveTeam(member.id)).ok).toBe(true);
+      const acceptedB = await acceptInvite({ userId: member.id, token: inviteB.data.token });
+      expect(acceptedB.ok).toBe(true);
+    } finally {
+      await prisma.team.deleteMany({ where: { ownerUserId: { in: [leaderA.id, leaderB.id] } } });
+      await prisma.aliasTheme.deleteMany({ where: { id: theme.id } });
+      await prisma.user.deleteMany({
+        where: { id: { in: [leaderA.id, leaderB.id, member.id] } },
+      });
+    }
+  });
+
+  it("руководитель не может покинуть команду", async () => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const theme = await createTheme(suffix, ["Выдра", "Тигр", "Сова", "Лиса", "Кит", "Ёж"]);
+    const leader = await createUser("leave-leader", suffix);
+
+    try {
+      const created = await createTeam({
+        userId: leader.id,
+        name: "Команда руководителя",
+        aliasThemeId: theme.id,
+        frequency: "MONTH",
+      });
+      if (!created.ok) throw new Error(created.message);
+
+      const result = await leaveTeam(leader.id);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.code).toBe("LEADER_CANNOT_LEAVE");
+
+      const membership = await prisma.membership.findUnique({
+        where: { teamId_userId: { teamId: created.data.teamId, userId: leader.id } },
+      });
+      expect(membership?.status).toBe("ACTIVE");
+    } finally {
+      await prisma.team.deleteMany({ where: { ownerUserId: leader.id } });
+      await prisma.aliasTheme.deleteMany({ where: { id: theme.id } });
+      await prisma.user.deleteMany({ where: { id: leader.id } });
     }
   });
 });

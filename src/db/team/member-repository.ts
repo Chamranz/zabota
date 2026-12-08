@@ -54,8 +54,10 @@ export async function findMemberTeamRoster(
 
   if (!membership) return null;
 
+  // Сотрудник видит только текущий состав: покинувшие команду (REVOKED) и
+  // непринятые приглашения (INVITED) в него не попадают.
   const memberships = await prisma.membership.findMany({
-    where: { teamId: membership.teamId },
+    where: { teamId: membership.teamId, status: "ACTIVE" },
     orderBy: { createdAt: "asc" },
     select: {
       role: true,
@@ -73,7 +75,7 @@ export async function findMemberTeamRoster(
     status: entry.status,
   }));
 
-  const size = members.filter((member) => member.status === "ACTIVE").length;
+  const size = members.length;
 
   return {
     teamId: membership.teamId,
