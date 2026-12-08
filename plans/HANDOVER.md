@@ -552,6 +552,7 @@ npm run dev
 ### P3. Светофор готов при 2 сотрудниках
 - [`aggregateTeam`](../src/core/scoring/scoring.ts) и [`buildLeaderDashboardView`](../src/core/leader/view.ts) исключают `isLeaderSelf`; порог `DEFAULT_SCORING_CONFIG.minRespondents = 2`. Проверено unit-тестами: 2 сотрудника → `OK`, 1 сотрудник (+ руководитель) → `INSUFFICIENT_DATA`.
 - Связка с P2: без до-создания анкет новый сотрудник не попадал в число ответивших, и светофор ошибочно показывал «недостаточно».
+- Пользовательские тексты и документы приведены к порогу 2: [`LEADER_TEXTS`](../src/content/leader.ts), матрица «Кто что видит» ([`visibility.ts`](../src/content/visibility.ts), [`visibility-matrix.tsx`](../src/components/visibility-matrix.tsx)), согласие ([`consent.ts`](../src/content/consent.ts)) и политика ([`privacy/page.tsx`](../src/app/privacy/page.tsx)). Раньше код уже использовал `minRespondents = 2`, но подписи обещали «минимум 4 человека».
 
 ### P4. Вкладка «Команда» показывает руководителя
 - Причина: [`findLeaderTeamOverview`](../src/db/team/leader-repository.ts) выбирал `memberships.where role: "MEMBER"` — руководитель в список не попадал.

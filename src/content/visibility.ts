@@ -70,7 +70,7 @@ export const VISIBILITY_MATRIX: readonly VisibilityRow[] = [
     key: "personal_color",
     data: "Личный цвет светофора",
     employee: "Да",
-    leader: "Под псевдонимом, если ответили 4+ человек",
+    leader: "Под псевдонимом, если ответили 2+ человека",
     service: "Нет",
     hr: "Нет",
     llm: "Да, без имени",

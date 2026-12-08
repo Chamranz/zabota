@@ -139,7 +139,7 @@ function weakestOf(directions: TeamDirectionScore[]): Direction {
 }
 
 /**
- * Агрегат команды. Руководитель исключается, при менее 4 ответивших
+ * Агрегат команды. Руководитель исключается, при менее 2 ответивших
  * данные не показываем.
  */
 export function aggregateTeam(

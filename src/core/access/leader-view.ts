@@ -37,7 +37,7 @@ export type LeaderTeamView =
 
 /**
  * Светофор команды для руководителя.
- * При менее 4 участниках цвета не показываем и список не отдаём.
+ * При менее 2 участниках цвета не показываем и список не отдаём.
  */
 export function buildLeaderTeamView(
   members: LeaderMemberInput[],

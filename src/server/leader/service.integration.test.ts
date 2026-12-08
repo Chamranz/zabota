@@ -235,6 +235,36 @@ describeDb("кабинет руководителя на реальной БД",
     }
   });
 
+  it("при двух ответивших показывает светофор и среднюю оценку (порог 2)", async () => {
+    const fixture = await setupTeam(2);
+    const now = new Date();
+
+    try {
+      await startAndSubmit(fixture, 2, 4, now);
+
+      const dashboard = await getLeaderDashboard(fixture.leaderId, now);
+
+      if (!dashboard) throw new Error("Кабинет не собран");
+
+      expect(dashboard.traffic.status).toBe("OK");
+
+      if (dashboard.traffic.status !== "OK") throw new Error("ожидался светофор");
+
+      expect(dashboard.traffic.respondents).toBe(2);
+      expect(dashboard.traffic.members).toHaveLength(2);
+      expect(dashboard.traffic.teamColor).toBe("GREEN");
+
+      expect(dashboard.leaderRating.status).toBe("OK");
+
+      if (dashboard.leaderRating.status !== "OK") throw new Error("ожидалась оценка");
+
+      expect(dashboard.leaderRating.answersCount).toBe(2);
+      expect(dashboard.leaderRating.avgScore).toBeCloseTo(4, 5);
+    } finally {
+      await cleanup(fixture);
+    }
+  });
+
   it("при одном ответившем не показывает цветов и средней оценки", async () => {
     const fixture = await setupTeam(4);
     const now = new Date();

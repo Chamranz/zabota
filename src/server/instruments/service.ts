@@ -427,7 +427,7 @@ export async function setInstrumentShare(
 
 /**
  * Карта ролей команды для руководителя. Только открытые профили (Big Five),
- * только псевдонимы, агрегат при 4+ открытых профилях. Без join к `User`.
+ * только псевдонимы, агрегат при 2+ открытых профилях. Без join к `User`.
  */
 export async function getLeaderRoleMap(
   leaderId: string,
@@ -455,7 +455,7 @@ export async function getLeaderRoleMap(
 
 /**
  * Психологический профиль команды: агрегат по открытым профилям Big Five.
- * Только при 4+ открытых профилях, только средние по осям, без имён.
+ * Только при 2+ открытых профилях, только средние по осям, без имён.
  */
 export async function getLeaderTeamProfile(
   leaderId: string,
@@ -483,7 +483,7 @@ export async function getLeaderTeamProfile(
 
 /**
  * Опросник командных ролей: агрегат по Белбину по открытым профилям команды.
- * Только при 4+, под псевдонимами, без join к `User`.
+ * Только при 2+, под псевдонимами, без join к `User`.
  */
 export async function getLeaderTeamRoles(
   leaderId: string,

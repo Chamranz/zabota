@@ -67,7 +67,7 @@ async function runNotificationTickQuietly(teamId: string, now: Date): Promise<vo
  *
  * - только своя команда, права через view:team_traffic;
  * - активный цикл, иначе последний;
- * - шаги до-генерируются лениво при 4+ ответивших;
+ * - шаги до-генерируются лениво при 2+ ответивших;
  * - без персональных данных: только псевдонимы и агрегаты.
  */
 export async function getLeaderDashboard(

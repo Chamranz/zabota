@@ -573,7 +573,7 @@ async function generateRecommendationsQuietly(submissionId: string): Promise<voi
 }
 
 /**
- * Генерация трёх шагов руководителю. Пока ответивших меньше 4, сервис вернёт
+ * Генерация трёх шагов руководителю. Пока ответивших меньше 2, сервис вернёт
  * INSUFFICIENT и ничего не сохранит; иначе шаги создаются один раз на цикл.
  */
 async function generateLeaderStepsQuietly(cycleId: string): Promise<void> {

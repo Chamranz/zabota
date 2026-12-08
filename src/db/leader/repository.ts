@@ -118,7 +118,7 @@ export interface LeaderRatingRecord {
   answersCount: number;
 }
 
-/** Средняя оценка руководителя по направлению; строка есть только при 4+. */
+/** Средняя оценка руководителя по направлению; строка есть только при 2+. */
 export async function findLeaderRating(
   cycleId: string,
   direction: Direction = "LEADER",

@@ -2,7 +2,7 @@ import type { LeaderMemberView, LeaderStepView } from "@/core/access/leader-view
 import type { Direction, TrafficColor } from "@/core/scoring/types";
 import type { CycleStatusValue } from "@/core/survey/types";
 
-/** Светофор команды: при 4+ — цвет и alias-цвета, иначе только счётчики. */
+/** Светофор команды: при 2+ — цвет и alias-цвета, иначе только счётчики. */
 export type LeaderTeamTraffic =
   | {
       status: "OK";

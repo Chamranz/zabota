@@ -13,7 +13,7 @@ export interface NotificationTickResult {
   colors: number;
 }
 
-/** Цвет команды по баллам участников; null, если ответивших меньше 4. */
+/** Цвет команды по баллам участников; null, если ответивших меньше 2. */
 async function resolveTeamColor(cycleId: string): Promise<TrafficColorValue | null> {
   const members = await findLeaderMemberScores(cycleId);
   const aggregate = aggregateTeam(
