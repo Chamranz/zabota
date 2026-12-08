@@ -325,6 +325,38 @@ async function ensureSubmission(
   }
 }
 
+/**
+ * Массовое ленивое до-создание анкет всем текущим `ACTIVE`-участникам с
+ * псевдонимом. Нужно, чтобы счётчики цикла («Отправили X из Y») отражали
+ * актуальный состав команды: участник, присоединившийся уже после старта, должен
+ * попасть в знаменатель ещё до открытия опроса. Идемпотентно за счёт
+ * `skipDuplicates` по уникальному (cycleId, membershipId). Работает только в
+ * открытом окне цикла; руководитель тоже получает анкету (`isLeaderSelf`).
+ */
+export async function ensureCycleSubmissions(
+  cycleId: string,
+  teamId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const cycle = await findCycleById(cycleId);
+
+  if (!cycle || cycle.teamId !== teamId || !isCycleOpen(cycle, now)) return;
+
+  const memberships = await findSubmittableMemberships(teamId);
+
+  if (memberships.length === 0) return;
+
+  await prisma.submission.createMany({
+    data: memberships.map((membership) => ({
+      cycleId,
+      membershipId: membership.id,
+      aliasId: membership.aliasId,
+      isLeaderSelf: membership.role === "LEADER",
+    })),
+    skipDuplicates: true,
+  });
+}
+
 function buildSurveyState(record: SubmissionWithSurvey, now: Date): SurveyState {
   const questions = questionsForSubmission(record.questions, record.submission.isLeaderSelf);
   const allowedIds = new Set(questions.map((question) => question.id));
@@ -743,7 +775,14 @@ export async function closeExpiredCycles(now: Date = new Date()): Promise<{ clos
   return { closed: result.count };
 }
 
-/** Сводка цикла для руководителя: только счётчики, без псевдонимов. */
+/**
+ * Сводка цикла для руководителя: только счётчики, без псевдонимов.
+ *
+ * Перед подсчётом до-создаём анкеты всем текущим `ACTIVE`-участникам с
+ * псевдонимом, чтобы знаменатель «X из Y» отражал актуальный состав команды, а
+ * не только тех, кто был в команде на момент старта. Включая руководителя —
+ * осознанное решение (см. HANDOVER).
+ */
 export async function getLeaderCycleSummary(
   userId: string,
   now: Date = new Date(),
@@ -754,5 +793,13 @@ export async function getLeaderCycleSummary(
 
   await closeExpiredCycles(now);
 
-  return findLeaderCycleSummary(actor.teamId ?? "");
+  const teamId = actor.teamId ?? "";
+  const summary = await findLeaderCycleSummary(teamId);
+
+  if (summary && summary.status === "ACTIVE") {
+    await ensureCycleSubmissions(summary.cycleId, teamId, now);
+    return findLeaderCycleSummary(teamId);
+  }
+
+  return summary;
 }

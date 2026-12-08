@@ -391,6 +391,36 @@ function HelpSignalsSection({ signals }: { signals: LeaderHelpSignalView[] }) {
   );
 }
 
+/**
+ * Секции методик (карта ролей, профиль команды, командные роли, открытые
+ * профили) не зависят от цикла опроса: сотрудник может пройти тест и открыть
+ * профиль даже без активного опроса. Поэтому блок рендерится и в кабинете с
+ * циклом, и в ветке «нет активного цикла».
+ */
+function InstrumentSections({
+  roleMap,
+  teamProfile,
+  teamRoles,
+  openProfiles,
+}: {
+  roleMap: TeamRoleMapView | null;
+  teamProfile: TeamProfileView | null;
+  teamRoles: TeamRoleMapView | null;
+  openProfiles: SharedMemberProfileView[];
+}) {
+  return (
+    <>
+      <RoleMapSection view={roleMap} />
+
+      <TeamProfileSection view={teamProfile} />
+
+      <TeamRolesSection view={teamRoles} />
+
+      <OpenProfilesSection profiles={openProfiles} />
+    </>
+  );
+}
+
 export default async function LeaderPage() {
   const user = await getCurrentUser();
 
@@ -451,6 +481,13 @@ export default async function LeaderPage() {
         </section>
 
         <HelpSignalsSection signals={signals} />
+
+        <InstrumentSections
+          roleMap={roleMap}
+          teamProfile={teamProfile}
+          teamRoles={teamRoles}
+          openProfiles={openProfiles}
+        />
       </main>
     );
   }
@@ -478,13 +515,12 @@ export default async function LeaderPage() {
 
       <HelpSignalsSection signals={signals} />
 
-      <RoleMapSection view={roleMap} />
-
-      <TeamProfileSection view={teamProfile} />
-
-      <TeamRolesSection view={teamRoles} />
-
-      <OpenProfilesSection profiles={openProfiles} />
+      <InstrumentSections
+        roleMap={roleMap}
+        teamProfile={teamProfile}
+        teamRoles={teamRoles}
+        openProfiles={openProfiles}
+      />
 
       <section
         aria-labelledby="team-traffic"

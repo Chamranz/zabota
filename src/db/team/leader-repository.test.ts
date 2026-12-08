@@ -16,4 +16,14 @@ describe("leader-repository: запрет join к User", () => {
   it("не содержит прямых обращений к таблице User", () => {
     expect(source).not.toMatch(/prisma\.user\b/);
   });
+
+  it("включает руководителя в список участников (нет фильтра role MEMBER)", () => {
+    // Список команды не должен отбрасывать руководителя; роль выбирается полем.
+    expect(source).not.toMatch(/where:\s*\{\s*role:\s*"MEMBER"\s*\}/);
+    expect(source).toMatch(/role:\s*true/);
+  });
+
+  it("готовность считает только сотрудников", () => {
+    expect(source).toMatch(/member\.role === "MEMBER"/);
+  });
 });

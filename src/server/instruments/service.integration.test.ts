@@ -662,6 +662,10 @@ describeDb("психологические тесты на реальной БД
       const second = fixture.memberIds[1];
       if (!first || !second) throw new Error("нет участников");
 
+      // Активного цикла опроса нет: прохождение тестов и открытие профиля от него
+      // не зависят. Руководитель всё равно должен видеть открытые профили.
+      expect(await prisma.surveyCycle.count({ where: { teamId: fixture.teamId } })).toBe(0);
+
       await shareBigFive(first);
 
       const one = await getLeaderSharedProfiles(fixture.leaderId);

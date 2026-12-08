@@ -4,6 +4,7 @@ import { prisma } from "@/db/prisma";
 import {
   acceptInvite,
   createTeam,
+  getMemberTeamRoster,
   getTeamOverview,
   issueInvite,
   revokeInvite,
@@ -72,8 +73,14 @@ describeDb("команда и приглашения на реальной БД"
 
       const overview = await getTeamOverview(leader.id);
       expect(overview?.readiness.ready).toBe(true);
+      // Готовность считает только сотрудников: руководитель не закрывает порог.
       expect(overview?.acceptedMembers).toBe(4);
-      expect(overview?.members).toHaveLength(4);
+      // Список участников включает руководителя: 4 сотрудника + руководитель.
+      expect(overview?.members).toHaveLength(5);
+      expect(overview?.activeMembers).toBe(5);
+      expect(
+        overview?.members.filter((member) => member.role === "LEADER"),
+      ).toHaveLength(1);
 
       const labels = overview?.members.map((member) => member.aliasLabel) ?? [];
       expect(new Set(labels).size).toBe(labels.length);
@@ -204,6 +211,62 @@ describeDb("команда и приглашения на реальной БД"
             ],
           },
         },
+      });
+    }
+  });
+
+  it("сотрудник видит состав под псевдонимами без диагностики; чужая команда недоступна", async () => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const theme = await createTheme(suffix, ["Выдра", "Тигр", "Сова", "Лиса", "Кит", "Ёж"]);
+    const leader = await createUser("roster-leader", suffix);
+    const members = await Promise.all([
+      createUser("roster-member-0", suffix),
+      createUser("roster-member-1", suffix),
+    ]);
+    const stranger = await createUser("roster-stranger", suffix);
+
+    try {
+      const created = await createTeam({
+        userId: leader.id,
+        name: "Команда состава",
+        aliasThemeId: theme.id,
+        frequency: "MONTH",
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) throw new Error(created.message);
+
+      const issued = await issueInvite(leader.id);
+      if (!issued.ok) throw new Error(issued.message);
+
+      for (const member of members) {
+        const accepted = await acceptInvite({ userId: member.id, token: issued.data.token });
+        expect(accepted.ok).toBe(true);
+      }
+
+      const roster = await getMemberTeamRoster(members[0]?.id ?? "");
+      expect(roster).not.toBeNull();
+      // Размер и состав с руководителем: 2 сотрудника + руководитель.
+      expect(roster?.size).toBe(3);
+      expect(roster?.members).toHaveLength(3);
+      expect(roster?.members.filter((entry) => entry.role === "LEADER")).toHaveLength(1);
+      expect(roster?.members.every((entry) => entry.aliasLabel)).toBe(true);
+
+      const serialized = JSON.stringify(roster);
+      for (const user of [leader, ...members, stranger]) {
+        expect(serialized).not.toContain(user.email);
+      }
+      expect(serialized).not.toContain("userId");
+      expect(serialized).not.toContain("membershipId");
+      // Никакой диагностики: ни цветов, ни баллов, ни светофора, ни ответов.
+      expect(serialized).not.toMatch(/color|score|traffic|respondents|answer/i);
+
+      // Посторонний не состоит в команде — состава не получает.
+      expect(await getMemberTeamRoster(stranger.id)).toBeNull();
+    } finally {
+      await prisma.team.deleteMany({ where: { ownerUserId: leader.id } });
+      await prisma.aliasTheme.deleteMany({ where: { id: theme.id } });
+      await prisma.user.deleteMany({
+        where: { id: { in: [leader.id, stranger.id, ...members.map((m) => m.id)] } },
       });
     }
   });

@@ -9,8 +9,12 @@ import {
   inviteStatus,
 } from "@/core/team/invite";
 import { canAcceptMember, teamReadiness } from "@/core/team/rules";
-import type { MemberTeamView, TeamOverview } from "@/core/team/types";
-import { findActiveMemberTeam, findMemberTeam } from "@/db/team/member-repository";
+import type { MemberTeamRosterView, MemberTeamView, TeamOverview } from "@/core/team/types";
+import {
+  findActiveMemberTeam,
+  findMemberTeam,
+  findMemberTeamRoster,
+} from "@/db/team/member-repository";
 import { findLeaderTeamOverview } from "@/db/team/leader-repository";
 import { prisma } from "@/db/prisma";
 import { getEnv } from "../env";
@@ -571,6 +575,18 @@ export async function getTeamOverview(userId: string): Promise<TeamOverview | nu
 
 export async function getMemberTeamView(userId: string): Promise<MemberTeamView | null> {
   return findMemberTeam(userId);
+}
+
+/**
+ * Состав команды для сотрудника: название, размер и участники под псевдонимами.
+ * Без диагностики (цветов, баллов, светофора, ответов) и без ПДн. Доступно
+ * только тому, кто сам состоит в команде — репозиторий читает команду через его
+ * собственный `Membership`.
+ */
+export async function getMemberTeamRoster(
+  userId: string,
+): Promise<MemberTeamRosterView | null> {
+  return findMemberTeamRoster(userId);
 }
 
 export async function getActiveMemberTeamView(

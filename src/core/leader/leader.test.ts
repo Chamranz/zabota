@@ -125,6 +125,18 @@ describe("buildLeaderDashboardView", () => {
     ]);
   });
 
+  it("руководитель + один сотрудник: светофор INSUFFICIENT_DATA, ответивших 1", () => {
+    const view = buildLeaderDashboardView(
+      baseInput({ members: [member("a", 4), member("leader", 1, true)] }),
+    );
+
+    expect(view.traffic).toEqual({
+      status: "INSUFFICIENT_DATA",
+      respondents: 1,
+      required: 2,
+    });
+  });
+
   it("считает слабое направление по баллам команды", () => {
     const members = [
       { ...member("a", 2), scores: [score("TASKS", 2), score("TEAM", 4), score("LEADER", 4)] },

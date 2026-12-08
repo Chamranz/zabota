@@ -482,6 +482,59 @@ describeDb("опросы и циклы на реальной БД", () => {
     }
   }, 30_000);
 
+  it("счётчик цикла учитывает сотрудника, присоединившегося после старта", async () => {
+    const fixture = await setupTeam(2);
+    const now = new Date("2026-12-01T07:00:00.000Z");
+
+    try {
+      const started = await startCycle(fixture.leaderId, now);
+      expect(started.ok).toBe(true);
+      if (!started.ok) throw new Error(started.message);
+
+      // На старте: руководитель + 2 сотрудника.
+      const before = await getLeaderCycleSummary(fixture.leaderId, now);
+      expect(before?.totalSubmissions).toBe(3);
+
+      // Третий сотрудник присоединяется уже после старта цикла.
+      const lateUser = await createUser(fixture.label, "late-counter");
+      fixture.extraUserIds.push(lateUser.id);
+      const issued = await issueInvite(fixture.leaderId);
+      if (!issued.ok) throw new Error(issued.message);
+      const accepted = await acceptInvite({ userId: lateUser.id, token: issued.data.token });
+      expect(accepted.ok).toBe(true);
+
+      // Сводка сразу отражает актуальный состав, не дожидаясь открытия опроса.
+      const afterJoin = await getLeaderCycleSummary(fixture.leaderId, now);
+      expect(afterJoin?.totalSubmissions).toBe(4);
+      expect(afterJoin?.submittedCount).toBe(0);
+      expect(afterJoin?.inProgressCount).toBe(4);
+
+      // Все четверо отправляют — счётчик не «застревает» на старом значении.
+      for (const userId of [fixture.leaderId, ...fixture.memberIds, lateUser.id]) {
+        const state = await getSurveyState(userId, started.data.cycleId, now);
+        if (!state.ok || !state.data) throw new Error("Нет состояния участника");
+
+        await answerAll(
+          userId,
+          started.data.cycleId,
+          state.data.questions.map((question) => question.id),
+          4,
+          now,
+        );
+
+        const submitted = await submitSurvey(userId, { cycleId: started.data.cycleId }, now);
+        expect(submitted.ok).toBe(true);
+      }
+
+      const finalSummary = await getLeaderCycleSummary(fixture.leaderId, now);
+      expect(finalSummary?.submittedCount).toBe(4);
+      expect(finalSummary?.totalSubmissions).toBe(4);
+      expect(finalSummary?.inProgressCount).toBe(0);
+    } finally {
+      await cleanup(fixture);
+    }
+  }, 30_000);
+
   it("перезапускает цикл: закрывает текущий и создаёт новый со всеми участниками", async () => {
     const fixture = await setupTeam(2);
     const first = new Date("2026-12-01T07:00:00.000Z");

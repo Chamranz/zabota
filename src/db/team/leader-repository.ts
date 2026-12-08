@@ -19,9 +19,9 @@ export async function findLeaderTeamOverview(ownerUserId: string): Promise<TeamO
       frequency: true,
       aliasTheme: { select: { title: true } },
       memberships: {
-        where: { role: "MEMBER" },
         orderBy: { createdAt: "asc" },
         select: {
+          role: true,
           status: true,
           aliasAssignment: {
             select: { alias: { select: { label: true, emoji: true } } },
@@ -48,10 +48,16 @@ export async function findLeaderTeamOverview(ownerUserId: string): Promise<TeamO
     aliasLabel: membership.aliasAssignment?.alias.label ?? null,
     emoji: membership.aliasAssignment?.alias.emoji ?? null,
     status: membership.status,
+    role: membership.role,
   }));
 
-  const acceptedMembers = members.filter((member) => member.status === "ACTIVE").length;
+  // Готовность считаем только по сотрудникам: руководитель не «принимает
+  // приглашение» и не должен закрывать порог TEAM_READY_MIN_ACCEPTED.
+  const acceptedMembers = members.filter(
+    (member) => member.status === "ACTIVE" && member.role === "MEMBER",
+  ).length;
 
+  // Размер команды — все ACTIVE, включая руководителя.
   const activeMembers = await prisma.membership.count({
     where: { teamId: team.id, status: "ACTIVE" },
   });

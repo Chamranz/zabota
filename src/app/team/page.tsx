@@ -9,10 +9,10 @@ import { InviteControls } from "@/components/team/invite-controls";
 import { TeamSettingsForm } from "@/components/team/team-settings-form";
 import { nextCycleStart } from "@/core/survey/window";
 import { aliasAvatar, themeAvatar } from "@/core/team/alias-icons";
-import type { MembershipState } from "@/core/team/types";
+import type { MemberTeamRosterView, MembershipState, TeamRole } from "@/core/team/types";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getLeaderCycleSummary } from "@/server/survey/service";
-import { getTeamOverview } from "@/server/team/service";
+import { getMemberTeamRoster, getTeamOverview } from "@/server/team/service";
 
 export const metadata: Metadata = {
   title: "Команда",
@@ -35,6 +35,98 @@ const memberStatusTones: Record<MembershipState, string> = {
   INVITED: "bg-brand-violet/15 text-brand-indigo",
   REVOKED: "bg-brand-indigo/10 text-brand-indigo/60",
 };
+
+const memberRoleLabels: Record<TeamRole, string> = {
+  LEADER: "Руководитель",
+  MEMBER: "Сотрудник",
+};
+
+const memberRoleTones: Record<TeamRole, string> = {
+  LEADER: "bg-brand-indigo/10 text-brand-indigo",
+  MEMBER: "bg-brand-blue/10 text-brand-indigo/80",
+};
+
+function membersWord(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+
+  if (mod10 === 1 && mod100 !== 11) return "участник";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return "участника";
+
+  return "участников";
+}
+
+function MemberTeamRoster({ roster }: { roster: MemberTeamRosterView }) {
+  return (
+    <main className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-14">
+      <BrandBackdrop
+        idPrefix="team-member-backdrop"
+        className="-inset-x-4 -top-8 h-72"
+        showMotifs={false}
+      />
+
+      <header className="relative flex flex-col gap-2">
+        <p className="text-sm text-brand-indigo/60">Экран 7 · Команда</p>
+        <h1 className="text-4xl">{roster.teamName}</h1>
+        <p className="text-base text-brand-indigo/80">
+          В команде {roster.size} {membersWord(roster.size)}.
+        </p>
+      </header>
+
+      <section className="rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <h2 className="text-xl">Участники под псевдонимами</h2>
+        <p className="mt-2 text-sm text-brand-indigo/70">
+          Видны только псевдонимы, роли и статусы. Личные данные и диагностика команды
+          сюда не попадают.
+        </p>
+
+        <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+          {roster.members.map((member, index) => (
+            <li
+              key={`${member.aliasLabel ?? "member"}-${index}`}
+              className="animate-rise flex items-center gap-4 rounded-2xl border border-brand-indigo/10 bg-brand-indigo/[0.03] p-4"
+              style={{ animationDelay: `${index * 50}ms` }}
+            >
+              <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-brand-blue/15">
+                {member.aliasLabel ? (
+                  <BrandAvatar
+                    kind={aliasAvatar(member.aliasLabel).kind}
+                    name={aliasAvatar(member.aliasLabel).name}
+                    alt={member.aliasLabel}
+                    size={56}
+                  />
+                ) : (
+                  <BrandIcon name="user" size={28} />
+                )}
+              </span>
+              <span className="flex min-w-0 flex-col gap-1.5">
+                <span className="truncate text-lg font-medium">
+                  {member.aliasLabel ?? "Псевдоним не назначен"}
+                </span>
+                <span className="flex flex-wrap gap-2">
+                  <span
+                    className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-medium ${memberRoleTones[member.role]}`}
+                  >
+                    {memberRoleLabels[member.role]}
+                  </span>
+                  <span
+                    className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-medium ${memberStatusTones[member.status]}`}
+                  >
+                    {memberStatusLabels[member.status]}
+                  </span>
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Link href="/profile" className="text-base underline">
+        Перейти в профиль
+      </Link>
+    </main>
+  );
+}
 
 const cycleStatusLabels = {
   DRAFT: "черновик",
@@ -65,8 +157,17 @@ export default async function TeamPage() {
 
   const overview = await getTeamOverview(user.id);
 
+  // Не владелец — сотрудник: отдаём урезанный состав команды под псевдонимами
+  // (без готовности, опроса, приглашений и настроек). Если команды нет вовсе —
+  // на создание.
   if (!overview) {
-    redirect("/team/new");
+    const roster = await getMemberTeamRoster(user.id);
+
+    if (!roster) {
+      redirect("/team/new");
+    }
+
+    return <MemberTeamRoster roster={roster} />;
   }
 
   const cycleSummary = await getLeaderCycleSummary(user.id);
@@ -128,8 +229,8 @@ export default async function TeamPage() {
               Окно до {dateTimeFormatter.format(cycleSummary.windowEndsAt)} (МСК).
             </p>
             <p className="text-sm text-brand-indigo/70">
-              Отправили: {cycleSummary.submittedCount} из {cycleSummary.totalSubmissions}.
-              В процессе: {cycleSummary.inProgressCount}.
+              Отправили: {cycleSummary.submittedCount} из {cycleSummary.totalSubmissions}{" "}
+              (включая руководителя). В процессе: {cycleSummary.inProgressCount}.
             </p>
             <p className="text-sm text-brand-indigo/60">
               Следующий плановый старт:{" "}
@@ -175,9 +276,10 @@ export default async function TeamPage() {
       </section>
 
       <section className="rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]">
-        <h2 className="text-xl">Участники под псевдонимами</h2>
+        <h2 className="text-xl">Участники под псевдонимами ({overview.activeMembers})</h2>
         <p className="mt-2 text-sm text-brand-indigo/70">
-          Руководитель видит только псевдонимы и статусы. Почта и имена сюда не попадают.
+          Руководитель видит только псевдонимы, роли и статусы. Почта и имена сюда не
+          попадают. Размер команды считается с руководителем.
         </p>
 
         {overview.members.length === 0 ? (
@@ -206,10 +308,17 @@ export default async function TeamPage() {
                   <span className="truncate text-lg font-medium">
                     {member.aliasLabel ?? "Псевдоним не назначен"}
                   </span>
-                  <span
-                    className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-medium ${memberStatusTones[member.status]}`}
-                  >
-                    {memberStatusLabels[member.status]}
+                  <span className="flex flex-wrap gap-2">
+                    <span
+                      className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-medium ${memberRoleTones[member.role]}`}
+                    >
+                      {memberRoleLabels[member.role]}
+                    </span>
+                    <span
+                      className={`inline-flex w-fit rounded-full px-3 py-1 text-sm font-medium ${memberStatusTones[member.status]}`}
+                    >
+                      {memberStatusLabels[member.status]}
+                    </span>
                   </span>
                 </span>
               </li>
