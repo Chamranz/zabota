@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildTeamRoleMap, type RoleProfileInput } from "./leader-view";
+import {
+  buildTeamProfileView,
+  buildTeamRoleMap,
+  type RoleProfileInput,
+} from "./leader-view";
 import type { InstrumentAxis } from "./types";
 
 const axes: InstrumentAxis[] = [
@@ -101,5 +105,75 @@ describe("buildTeamRoleMap", () => {
       expect(item.aliasLabel).not.toContain("@");
       expect(JSON.stringify(item)).not.toMatch(/email|userId|name/i);
     }
+  });
+});
+
+describe("buildTeamProfileView", () => {
+  it("скрывает профиль команды при меньшем числе открытых профилей, чем порог", () => {
+    const view = buildTeamProfileView({
+      profiles: [profile("Выдра", [{ axis: "openness", normalized: 80 }])],
+      axes,
+      minRespondents: 4,
+    });
+
+    expect(view.status).toBe("INSUFFICIENT_DATA");
+    if (view.status !== "INSUFFICIENT_DATA") throw new Error("ожидался недостаток данных");
+    expect(view.sharedCount).toBe(1);
+    expect(view.required).toBe(4);
+  });
+
+  it("считает средние по осям при 4+ профилях и определяет сильную/слабую ось", () => {
+    const view = buildTeamProfileView({
+      profiles: [
+        profile("Выдра", [
+          { axis: "openness", normalized: 80 },
+          { axis: "extraversion", normalized: 40 },
+        ]),
+        profile("Тигр", [
+          { axis: "openness", normalized: 60 },
+          { axis: "extraversion", normalized: 20 },
+        ]),
+        profile("Сова", [
+          { axis: "openness", normalized: 40 },
+          { axis: "extraversion", normalized: 60 },
+        ]),
+        profile("Барсук", [
+          { axis: "openness", normalized: 20 },
+          { axis: "extraversion", normalized: 80 },
+        ]),
+      ],
+      axes,
+      minRespondents: 4,
+    });
+
+    expect(view.status).toBe("OK");
+    if (view.status !== "OK") throw new Error("ожидался профиль");
+
+    expect(view.sharedCount).toBe(4);
+
+    const openness = view.axes.find((item) => item.axis === "openness");
+    const extraversion = view.axes.find((item) => item.axis === "extraversion");
+
+    expect(openness?.mean).toBe(50);
+    expect(extraversion?.mean).toBe(50);
+    expect(view.strongest).not.toBeNull();
+    expect(view.weakest).not.toBeNull();
+  });
+
+  it("не содержит имён — только агрегаты", () => {
+    const view = buildTeamProfileView({
+      profiles: [
+        profile("Выдра", [{ axis: "openness", normalized: 80 }]),
+        profile("Тигр", [{ axis: "openness", normalized: 70 }]),
+        profile("Сова", [{ axis: "openness", normalized: 60 }]),
+        profile("Барсук", [{ axis: "openness", normalized: 50 }]),
+      ],
+      axes,
+      minRespondents: 4,
+    });
+
+    if (view.status !== "OK") throw new Error("ожидался профиль");
+
+    expect(JSON.stringify(view)).not.toMatch(/email|userId|aliasLabel/i);
   });
 });

@@ -7,11 +7,13 @@ import { getCurrentUser } from "../auth/current-user";
 import type {
   CompleteInstrumentAttemptActionState,
   SaveInstrumentAnswerActionResult,
+  SetAccountSharingActionState,
   SetInstrumentShareActionState,
 } from "./action-state";
 import {
   completeInstrumentAttempt,
   saveInstrumentAnswer,
+  setAccountSharing,
   setInstrumentShare,
 } from "./service";
 
@@ -121,4 +123,39 @@ export async function setInstrumentShareAction(input: {
   revalidatePath("/tests");
 
   return { ok: true, error: null };
+}
+
+const accountShareSchema = z.object({
+  sharedWithLeader: z.boolean(),
+});
+
+/**
+ * Bulk-переключатель «открыть профиль руководителю». Открывает/закрывает сразу
+ * все методики с видимостью SELF_OR_SHARED. Права и согласие проверяет сервис.
+ */
+export async function setAccountSharingAction(input: {
+  sharedWithLeader: boolean;
+}): Promise<SetAccountSharingActionState> {
+  const parsed = accountShareSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return { ok: false, error: "Некорректные данные" };
+  }
+
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return { ok: false, error: "Сессия истекла. Войди заново." };
+  }
+
+  const result = await setAccountSharing(user.id, parsed.data.sharedWithLeader);
+
+  if (!result.ok) {
+    return { ok: false, error: result.message };
+  }
+
+  revalidatePath("/profile");
+  revalidatePath("/tests");
+
+  return { ok: true, error: null, shared: result.data.shared, total: result.data.total };
 }

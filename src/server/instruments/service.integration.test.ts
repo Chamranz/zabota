@@ -7,11 +7,15 @@ import { acceptInvite, createTeam, issueInvite } from "../team/service";
 import { ensureInstrumentAdviceForAttempt } from "./advice";
 import {
   completeInstrumentAttempt,
+  getAccountSharing,
   getInstrumentAttemptState,
   getInstrumentCatalog,
   getInstrumentResult,
   getLeaderRoleMap,
+  getLeaderTeamProfile,
+  getLeaderTeamRoles,
   saveInstrumentAnswer,
+  setAccountSharing,
   setInstrumentShare,
 } from "./service";
 
@@ -159,12 +163,16 @@ async function cleanupTeam(fixture: TeamFixture): Promise<void> {
 }
 
 async function shareBigFive(userId: string): Promise<void> {
-  const attemptId = await answerAll(userId, "big-five-ipip", 3);
+  await shareInstrument(userId, "big-five-ipip");
+}
+
+async function shareInstrument(userId: string, instrumentKey: string): Promise<void> {
+  const attemptId = await answerAll(userId, instrumentKey, 3);
   const completed = await completeInstrumentAttempt(userId, attemptId);
 
   if (!completed.ok) throw new Error(completed.message);
 
-  const shared = await setInstrumentShare(userId, "big-five-ipip", true);
+  const shared = await setInstrumentShare(userId, instrumentKey, true);
 
   if (!shared.ok) throw new Error(shared.message);
 }
@@ -191,8 +199,20 @@ describeDb("психологические тесты на реальной БД
       expect(bigFive?.axisCount).toBe(5);
       expect(bigFive?.sharedWithLeader).toBe(false);
 
-      const leadership = catalog.data.find((item) => item.key === "leadership-style");
+      // Сотрудник не видит методики руководителя.
+      expect(catalog.data.find((item) => item.key === "leadership-style")).toBeUndefined();
+      expect(catalog.data.find((item) => item.key === "management-style")).toBeUndefined();
+      expect(catalog.data.find((item) => item.key === "team-roles")).toBeDefined();
+
+      const leaderCatalog = await getInstrumentCatalog(fixture.leaderId);
+
+      if (!leaderCatalog.ok) throw new Error(leaderCatalog.message);
+
+      const leadership = leaderCatalog.data.find((item) => item.key === "leadership-style");
       expect(leadership?.leaderOnly).toBe(true);
+
+      const management = leaderCatalog.data.find((item) => item.key === "management-style");
+      expect(management?.leaderOnly).toBe(true);
     } finally {
       await cleanup(fixture);
     }
@@ -468,6 +488,136 @@ describeDb("психологические тесты на реальной БД
       expect(memberView.ok).toBe(false);
       if (memberView.ok) throw new Error("сотруднику карта недоступна");
       expect(memberView.code).toBe("FORBIDDEN");
+    } finally {
+      await cleanupTeam(fixture);
+    }
+  });
+
+  it("проходит тест командных ролей и отдаёт восемь осей", async () => {
+    const fixture = await setup();
+
+    try {
+      const attemptId = await answerAll(fixture.memberId, "team-roles", 4);
+      const completed = await completeInstrumentAttempt(fixture.memberId, attemptId);
+      expect(completed.ok).toBe(true);
+
+      const result = await getInstrumentResult(fixture.memberId, "team-roles");
+
+      if (!result.ok) throw new Error(result.message);
+
+      expect(result.data.axes).toHaveLength(8);
+      expect(result.data.shareable).toBe(true);
+      expect(result.data.sharedWithLeader).toBe(false);
+    } finally {
+      await cleanup(fixture);
+    }
+  });
+
+  it("leaderOnly-методика «Свои ограничения» недоступна сотруднику", async () => {
+    const fixture = await setup();
+
+    try {
+      const memberAttempt = await getInstrumentAttemptState(
+        fixture.memberId,
+        "leadership-limits",
+      );
+
+      expect(memberAttempt.ok).toBe(false);
+      if (memberAttempt.ok) throw new Error("сотрудник не должен проходить тест руководителя");
+      expect(memberAttempt.code).toBe("LEADER_ONLY");
+
+      const leaderAttempt = await getInstrumentAttemptState(
+        fixture.leaderId,
+        "leadership-limits",
+      );
+
+      expect(leaderAttempt.ok).toBe(true);
+    } finally {
+      await cleanup(fixture);
+    }
+  });
+
+  it("bulk-переключатель открывает и закрывает все SELF_OR_SHARED методики", async () => {
+    const fixture = await setup();
+
+    try {
+      const before = await getAccountSharing(fixture.memberId);
+
+      if (!before.ok) throw new Error(before.message);
+
+      expect(before.data.total).toBeGreaterThanOrEqual(2);
+      expect(before.data.allShared).toBe(false);
+
+      const opened = await setAccountSharing(fixture.memberId, true);
+
+      if (!opened.ok) throw new Error(opened.message);
+
+      expect(opened.data.allShared).toBe(true);
+      expect(opened.data.shared).toBe(opened.data.total);
+
+      const shares = await prisma.instrumentShare.findMany({
+        where: { userId: fixture.memberId },
+      });
+
+      expect(shares).toHaveLength(opened.data.total);
+      expect(shares.every((share) => share.sharedWithLeader)).toBe(true);
+
+      const closed = await setAccountSharing(fixture.memberId, false);
+
+      if (!closed.ok) throw new Error(closed.message);
+
+      expect(closed.data.anyShared).toBe(false);
+
+      const after = await prisma.instrumentShare.findMany({
+        where: { userId: fixture.memberId },
+      });
+
+      expect(after.every((share) => !share.sharedWithLeader)).toBe(true);
+    } finally {
+      await cleanup(fixture);
+    }
+  });
+
+  it("профиль команды и командные роли скрыты при 3 и видны при 4 открытых профилях", async () => {
+    const fixture = await setupTeam(4);
+
+    try {
+      for (const memberId of fixture.memberIds.slice(0, 3)) {
+        await shareBigFive(memberId);
+        await shareInstrument(memberId, "team-roles");
+      }
+
+      const threeProfile = await getLeaderTeamProfile(fixture.leaderId);
+      if (!threeProfile.ok) throw new Error(threeProfile.message);
+      expect(threeProfile.data.status).toBe("INSUFFICIENT_DATA");
+
+      const threeRoles = await getLeaderTeamRoles(fixture.leaderId);
+      if (!threeRoles.ok) throw new Error(threeRoles.message);
+      expect(threeRoles.data.status).toBe("INSUFFICIENT_DATA");
+
+      const fourth = fixture.memberIds[3];
+      if (!fourth) throw new Error("нет четвёртого участника");
+
+      await shareBigFive(fourth);
+      await shareInstrument(fourth, "team-roles");
+
+      const fourProfile = await getLeaderTeamProfile(fixture.leaderId);
+      if (!fourProfile.ok) throw new Error(fourProfile.message);
+      expect(fourProfile.data.status).toBe("OK");
+      if (fourProfile.data.status !== "OK") throw new Error("ожидался профиль команды");
+      expect(fourProfile.data.sharedCount).toBe(4);
+      expect(fourProfile.data.axes).toHaveLength(5);
+      expect(JSON.stringify(fourProfile.data)).not.toMatch(/email|userId|aliasLabel/i);
+
+      const fourRoles = await getLeaderTeamRoles(fixture.leaderId);
+      if (!fourRoles.ok) throw new Error(fourRoles.message);
+      expect(fourRoles.data.status).toBe("OK");
+
+      // Сотруднику профиль команды и командные роли недоступны.
+      const memberProfile = await getLeaderTeamProfile(fixture.memberIds[0] ?? "");
+      expect(memberProfile.ok).toBe(false);
+      if (memberProfile.ok) throw new Error("сотруднику профиль команды недоступен");
+      expect(memberProfile.code).toBe("FORBIDDEN");
     } finally {
       await cleanupTeam(fixture);
     }

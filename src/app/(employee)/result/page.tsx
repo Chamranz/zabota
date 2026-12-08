@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandBackdrop } from "@/components/brand/brand-backdrop";
-import { HumanScene } from "@/components/brand/human-illustration";
+import { BrandIcon } from "@/components/brand/brand-image";
 import { ResultView } from "@/components/result/result-view";
 import { RESULT_TEXTS } from "@/content/result";
 import { getCurrentUser } from "@/server/auth/current-user";
@@ -36,11 +36,9 @@ export default async function ResultPage() {
         </header>
 
         <section className="animate-rise flex flex-col items-center gap-4 rounded-2xl bg-brand-surface p-6 text-center shadow-[var(--shadow-card)]">
-          <HumanScene
-            scene="survey"
-            title="Результат появится после первого пройденного опроса"
-            className="h-52 w-full max-w-sm"
-          />
+          <span className="inline-flex size-24 items-center justify-center rounded-3xl bg-brand-blue/15">
+            <BrandIcon name="chart" size={56} />
+          </span>
           <p className="max-w-md text-base text-brand-indigo/80">{RESULT_TEXTS.emptyDescription}</p>
           <div className="flex w-full max-w-md flex-col gap-3">
             <Link

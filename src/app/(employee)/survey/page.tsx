@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandBackdrop } from "@/components/brand/brand-backdrop";
-import { HumanScene } from "@/components/brand/human-illustration";
+import { BrandIcon } from "@/components/brand/brand-image";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getSurveyState } from "@/server/survey/service";
 
@@ -37,11 +37,9 @@ export default async function SurveyPage() {
       </header>
 
       <section className="animate-rise flex flex-col items-center gap-4 rounded-2xl bg-brand-surface p-6 text-center shadow-[var(--shadow-card)]">
-        <HumanScene
-          scene="survey"
-          title="Короткая анкета появится, когда руководитель запустит цикл"
-          className="h-52 w-full max-w-sm"
-        />
+        <span className="inline-flex size-24 items-center justify-center rounded-3xl bg-brand-blue/15">
+          <BrandIcon name="clock" size={56} />
+        </span>
         <p className="max-w-md text-base text-brand-indigo/80">
           {result.ok
             ? "Когда руководитель запустит цикл, здесь появится короткая анкета. Окно опроса — 3 рабочих дня."

@@ -1,7 +1,12 @@
 import { NEEDS_PSYCHOLOGIST_REVIEW } from "@/content/instruments";
 import { can } from "@/core/access/policy";
-import { findInstrument } from "@/core/instruments/catalog";
-import { buildTeamRoleMap, type TeamRoleMapView } from "@/core/instruments/leader-view";
+import { findInstrument, instrumentsForRole } from "@/core/instruments/catalog";
+import {
+  buildTeamProfileView,
+  buildTeamRoleMap,
+  type TeamProfileView,
+  type TeamRoleMapView,
+} from "@/core/instruments/leader-view";
 import { isShareable } from "@/core/instruments/rules";
 import { scoreInstrument, type AxisScore } from "@/core/instruments/scoring";
 import type { InstrumentBand } from "@/core/instruments/types";
@@ -29,7 +34,9 @@ import {
   findLatestCompletedAttempt,
   findScoresForAttempt,
   findShare,
+  findShareableInstrumentIds,
   findSharesForUser,
+  setSharesForInstruments,
   upsertAnswer,
   upsertShare,
   type InstrumentInterpretationRecord,
@@ -108,6 +115,11 @@ export async function getInstrumentCatalog(
   const denied = await requireConsent<InstrumentCatalogItem[]>(userId);
   if (denied) return denied;
 
+  // Каталог зависит от роли: сотрудник не видит leaderOnly-методики.
+  const actor = await getActorContext(userId);
+  const role = actor?.role === "LEADER" ? "LEADER" : "MEMBER";
+  const allowedKeys = new Set(instrumentsForRole(role).map((instrument) => instrument.key));
+
   const [instruments, attempts, shares] = await Promise.all([
     findActiveInstruments(),
     findAttemptsForUser(userId),
@@ -116,25 +128,27 @@ export async function getInstrumentCatalog(
 
   const shareByInstrument = new Map(shares.map((share) => [share.instrumentId, share.sharedWithLeader]));
 
-  const items = instruments.map((instrument) => {
-    const attempt = attempts.find((item) => item.instrumentId === instrument.id) ?? null;
-    const descriptor = findInstrument(instrument.key);
+  const items = instruments
+    .filter((instrument) => allowedKeys.has(instrument.key))
+    .map((instrument) => {
+      const attempt = attempts.find((item) => item.instrumentId === instrument.id) ?? null;
+      const descriptor = findInstrument(instrument.key);
 
-    return {
-      key: instrument.key,
-      title: instrument.title,
-      description: instrument.description,
-      estimatedMinutes: instrument.estimatedMinutes,
-      visibility: instrument.visibility,
-      leaderOnly: instrument.leaderOnly,
-      recurring: instrument.recurring,
-      recurringMonths: descriptor?.recurringMonths ?? null,
-      axisCount: descriptor?.axes.length ?? 0,
-      status: attempt?.status ?? "NOT_STARTED",
-      attemptId: attempt?.id ?? null,
-      sharedWithLeader: shareByInstrument.get(instrument.id) ?? false,
-    } satisfies InstrumentCatalogItem;
-  });
+      return {
+        key: instrument.key,
+        title: instrument.title,
+        description: instrument.description,
+        estimatedMinutes: instrument.estimatedMinutes,
+        visibility: instrument.visibility,
+        leaderOnly: instrument.leaderOnly,
+        recurring: instrument.recurring,
+        recurringMonths: descriptor?.recurringMonths ?? null,
+        axisCount: descriptor?.axes.length ?? 0,
+        status: attempt?.status ?? "NOT_STARTED",
+        attemptId: attempt?.id ?? null,
+        sharedWithLeader: shareByInstrument.get(instrument.id) ?? false,
+      } satisfies InstrumentCatalogItem;
+    });
 
   return { ok: true, data: items };
 }
@@ -416,4 +430,115 @@ export async function getLeaderRoleMap(
   });
 
   return { ok: true, data: view };
+}
+
+/**
+ * Психологический профиль команды: агрегат по открытым профилям Big Five.
+ * Только при 4+ открытых профилях, только средние по осям, без имён.
+ */
+export async function getLeaderTeamProfile(
+  leaderId: string,
+): Promise<InstrumentResult<TeamProfileView>> {
+  const denied = await requireConsent<TeamProfileView>(leaderId);
+  if (denied) return denied;
+
+  const actor = await getActorContext(leaderId);
+
+  if (!actor || !actor.teamId || !can(actor, "view:team_roles", { teamId: actor.teamId })) {
+    return error("FORBIDDEN");
+  }
+
+  const descriptor = findInstrument("big-five-ipip");
+  const profiles = await findSharedProfiles(actor.teamId, "BIG_FIVE");
+
+  const view = buildTeamProfileView({
+    profiles,
+    axes: descriptor?.axes ?? [],
+    minRespondents: DEFAULT_SCORING_CONFIG.minRespondents,
+  });
+
+  return { ok: true, data: view };
+}
+
+/**
+ * Опросник командных ролей: агрегат по Белбину по открытым профилям команды.
+ * Только при 4+, под псевдонимами, без join к `User`.
+ */
+export async function getLeaderTeamRoles(
+  leaderId: string,
+): Promise<InstrumentResult<TeamRoleMapView>> {
+  const denied = await requireConsent<TeamRoleMapView>(leaderId);
+  if (denied) return denied;
+
+  const actor = await getActorContext(leaderId);
+
+  if (!actor || !actor.teamId || !can(actor, "view:team_roles", { teamId: actor.teamId })) {
+    return error("FORBIDDEN");
+  }
+
+  const descriptor = findInstrument("team-roles");
+  const profiles = await findSharedProfiles(actor.teamId, "TEAM_ROLES");
+
+  const view = buildTeamRoleMap({
+    profiles,
+    axes: descriptor?.axes ?? [],
+    minRespondents: DEFAULT_SCORING_CONFIG.minRespondents,
+  });
+
+  return { ok: true, data: view };
+}
+
+/** Состояние «открытости аккаунта»: сколько открыто из доступных методик. */
+export interface AccountSharingState {
+  total: number;
+  shared: number;
+  allShared: boolean;
+  anyShared: boolean;
+}
+
+/** Текущее состояние bulk-переключателя «открыть профиль руководителю». */
+export async function getAccountSharing(
+  userId: string,
+): Promise<InstrumentResult<AccountSharingState>> {
+  const denied = await requireConsent<AccountSharingState>(userId);
+  if (denied) return denied;
+
+  const [instrumentIds, shares] = await Promise.all([
+    findShareableInstrumentIds(),
+    findSharesForUser(userId),
+  ]);
+
+  const sharedIds = new Set(
+    shares.filter((share) => share.sharedWithLeader).map((share) => share.instrumentId),
+  );
+  const shared = instrumentIds.filter((id) => sharedIds.has(id)).length;
+
+  return {
+    ok: true,
+    data: {
+      total: instrumentIds.length,
+      shared,
+      allShared: instrumentIds.length > 0 && shared === instrumentIds.length,
+      anyShared: shared > 0,
+    },
+  };
+}
+
+/**
+ * Bulk-операция «открыть/закрыть профиль руководителю»: один статус сразу для
+ * всех методик с видимостью `SELF_OR_SHARED`. Per-instrument переключатели
+ * остаются и могут переопределить статус позже.
+ */
+export async function setAccountSharing(
+  userId: string,
+  sharedWithLeader: boolean,
+): Promise<InstrumentResult<AccountSharingState>> {
+  const denied = await requireConsent<AccountSharingState>(userId);
+  if (denied) return denied;
+
+  const instrumentIds = await findShareableInstrumentIds();
+
+  await setSharesForInstruments(userId, instrumentIds, sharedWithLeader);
+
+  return getAccountSharing(userId);
 }

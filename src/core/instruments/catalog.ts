@@ -3,9 +3,11 @@ import type { InstrumentDescriptor, InstrumentKind } from "./types";
 /**
  * Каталог методик (метаданные). Вопросы и интерпретации — в контенте.
  *
- * Первая очередь после MVP по ТЗ — «Большая пятёрка» на открытых шкалах IPIP.
- * Климат и стиль управления — собственные шкалы. Лицензируемые методики
- * (Белбин, Маслач, Шейн, Ленсиони) сюда не входят.
+ * Открытые шкалы IPIP («Большая пятёрка»), собственные шкалы климата и
+ * адаптированные короткие формы известных методик (командные роли, карьерные
+ * ориентации, выгорание, стиль управления, «свои ограничения»). Адаптированные
+ * формы используют собственные формулировки на шкале 1–5 и требуют
+ * подтверждения психолога и юридической проверки до пилота.
  */
 
 const bigFiveAxes = [
@@ -14,6 +16,55 @@ const bigFiveAxes = [
   { key: "extraversion", label: "Экстраверсия" },
   { key: "agreeableness", label: "Доброжелательность" },
   { key: "emotionalStability", label: "Эмоциональная устойчивость" },
+];
+
+const teamRoleAxes = [
+  { key: "implementer", label: "Исполнитель" },
+  { key: "coordinator", label: "Координатор" },
+  { key: "shaper", label: "Формирователь" },
+  { key: "plant", label: "Мыслитель" },
+  { key: "resourceInvestigator", label: "Разведчик" },
+  { key: "monitorEvaluator", label: "Оценщик" },
+  { key: "teamWorker", label: "Коллективист" },
+  { key: "completerFinisher", label: "Доводчик" },
+];
+
+const careerAnchorAxes = [
+  { key: "competence", label: "Профессиональная компетентность" },
+  { key: "management", label: "Менеджмент" },
+  { key: "autonomy", label: "Автономия" },
+  { key: "stability", label: "Стабильность" },
+  { key: "service", label: "Служение" },
+  { key: "challenge", label: "Вызов" },
+  { key: "lifestyle", label: "Баланс жизни" },
+  { key: "entrepreneurship", label: "Предпринимательство" },
+];
+
+const wellbeingAxes = [
+  { key: "emotionalComfort", label: "Эмоциональный комфорт" },
+  { key: "socialWellbeing", label: "Социальное благополучие" },
+  { key: "healthAndActivity", label: "Здоровье и активность" },
+];
+
+const burnoutAxes = [
+  { key: "exhaustion", label: "Эмоциональное истощение" },
+  { key: "depersonalization", label: "Деперсонализация" },
+  { key: "accomplishment", label: "Профессиональная реализация" },
+];
+
+const managementStyleAxes = [
+  { key: "authoritarian", label: "Авторитарный стиль" },
+  { key: "liberal", label: "Либеральный стиль" },
+  { key: "democratic", label: "Демократический стиль" },
+];
+
+const limitsAxes = [
+  { key: "selfManagement", label: "Самоуправление" },
+  { key: "values", label: "Ясность ценностей" },
+  { key: "goals", label: "Ясность целей" },
+  { key: "selfDevelopment", label: "Саморазвитие" },
+  { key: "influence", label: "Влияние на людей" },
+  { key: "teamBuilding", label: "Формирование коллектива" },
 ];
 
 export const INSTRUMENT_CATALOG: readonly InstrumentDescriptor[] = [
@@ -93,6 +144,90 @@ export const INSTRUMENT_CATALOG: readonly InstrumentDescriptor[] = [
     ],
     leaderOnly: true,
   },
+  {
+    key: "team-roles",
+    kind: "TEAM_ROLES",
+    title: "Командные роли",
+    description:
+      "Адаптированная короткая форма: твои сильные командные роли. Результат виден только тебе, открыть руководителю можно по желанию.",
+    version: "v1",
+    estimatedMinutes: 12,
+    visibility: "SELF_OR_SHARED",
+    scoring: "MEAN",
+    scale: { min: 1, max: 5 },
+    axes: teamRoleAxes,
+  },
+  {
+    key: "career-anchors",
+    kind: "CAREER_ANCHORS",
+    title: "Карьерные ориентации",
+    description:
+      "Адаптированная короткая форма: что важно в карьере и куда тянет. Результат виден только тебе.",
+    version: "v1",
+    estimatedMinutes: 12,
+    visibility: "SELF",
+    scoring: "MEAN",
+    scale: { min: 1, max: 5 },
+    axes: careerAnchorAxes,
+  },
+  {
+    key: "wellbeing",
+    kind: "WELLBEING",
+    title: "Субъективное благополучие",
+    description:
+      "Адаптированная короткая форма: эмоциональный фон, поддержка и самочувствие. Результат виден только тебе.",
+    version: "v1",
+    estimatedMinutes: 5,
+    visibility: "SELF",
+    scoring: "MEAN",
+    scale: { min: 1, max: 5 },
+    axes: wellbeingAxes,
+    recurring: true,
+    recurringMonths: 1,
+  },
+  {
+    key: "burnout-mbi",
+    kind: "BURNOUT",
+    title: "Профессиональное выгорание",
+    description:
+      "Адаптированная короткая форма: истощение, отстранение и интерес к работе. Результат виден только тебе.",
+    version: "v1",
+    estimatedMinutes: 8,
+    visibility: "SELF",
+    scoring: "MEAN",
+    scale: { min: 1, max: 5 },
+    axes: burnoutAxes,
+    recurring: true,
+    recurringMonths: 1,
+  },
+  {
+    key: "management-style",
+    kind: "LEADERSHIP_STYLE",
+    title: "Стиль управления по самооценке",
+    description:
+      "Адаптированная короткая форма: авторитарный, либеральный и демократический стили. Проходит только руководитель; результат виден только ему.",
+    version: "v1",
+    estimatedMinutes: 10,
+    visibility: "SELF",
+    scoring: "MEAN",
+    scale: { min: 1, max: 5 },
+    axes: managementStyleAxes,
+    leaderOnly: true,
+  },
+  {
+    key: "leadership-limits",
+    kind: "LIMITS",
+    title: "Свои ограничения",
+    description:
+      "Адаптированная короткая форма: сильные стороны и зоны роста руководителя. Проходит только руководитель; результат виден только ему.",
+    version: "v1",
+    estimatedMinutes: 15,
+    visibility: "SELF",
+    scoring: "MEAN",
+    scale: { min: 1, max: 5 },
+    axes: limitsAxes,
+    leaderOnly: true,
+  },
 ];
 
 export function findInstrument(key: string): InstrumentDescriptor | null {
@@ -101,4 +236,16 @@ export function findInstrument(key: string): InstrumentDescriptor | null {
 
 export function instrumentsByKind(kind: InstrumentKind): InstrumentDescriptor[] {
   return INSTRUMENT_CATALOG.filter((instrument) => instrument.kind === kind);
+}
+
+/** Методики, доступные роли: руководителю — все, сотруднику — без `leaderOnly`. */
+export function instrumentsForRole(role: "LEADER" | "MEMBER"): InstrumentDescriptor[] {
+  return role === "LEADER"
+    ? [...INSTRUMENT_CATALOG]
+    : INSTRUMENT_CATALOG.filter((instrument) => !instrument.leaderOnly);
+}
+
+/** Методики, которые сотрудник может открыть руководителю (`SELF_OR_SHARED`). */
+export function shareableInstruments(): InstrumentDescriptor[] {
+  return INSTRUMENT_CATALOG.filter((instrument) => instrument.visibility === "SELF_OR_SHARED");
 }

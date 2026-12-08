@@ -106,3 +106,66 @@ export function buildTeamRoleMap(input: {
 
   return { status: "OK", sharedCount: profiles.length, profiles: mapped, distribution };
 }
+
+export interface TeamProfileAxis {
+  axis: string;
+  label: string;
+  mean: number;
+}
+
+export type TeamProfileView =
+  | { status: "INSUFFICIENT_DATA"; sharedCount: number; required: number }
+  | {
+      status: "OK";
+      sharedCount: number;
+      axes: TeamProfileAxis[];
+      strongest: TeamProfileAxis | null;
+      weakest: TeamProfileAxis | null;
+    };
+
+/**
+ * Психологический профиль команды: средний балл по каждой оси открытых профилей.
+ * Только агрегат при 4+ профилях; при меньшем числе — `INSUFFICIENT_DATA` без
+ * разбивки. Имена и псевдонимы не возвращаются.
+ */
+export function buildTeamProfileView(input: {
+  profiles: readonly RoleProfileInput[];
+  axes: readonly InstrumentAxis[];
+  minRespondents: number;
+}): TeamProfileView {
+  const { profiles, axes } = input;
+  const required = Math.max(1, input.minRespondents);
+
+  if (profiles.length < required) {
+    return { status: "INSUFFICIENT_DATA", sharedCount: profiles.length, required };
+  }
+
+  const aggregated: TeamProfileAxis[] = axes.map((axis) => {
+    const values: number[] = [];
+
+    for (const profile of profiles) {
+      const item = profile.axes.find((entry) => entry.axis === axis.key);
+
+      if (item) values.push(item.normalized);
+    }
+
+    const mean = values.length === 0 ? 0 : Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
+
+    return { axis: axis.key, label: axis.label, mean };
+  });
+
+  const withValues = aggregated.filter((item) =>
+    profiles.some((profile) => profile.axes.some((entry) => entry.axis === item.axis)),
+  );
+
+  const strongest = withValues.reduce<TeamProfileAxis | null>(
+    (best, item) => (best === null || item.mean > best.mean ? item : best),
+    null,
+  );
+  const weakest = withValues.reduce<TeamProfileAxis | null>(
+    (worst, item) => (worst === null || item.mean < worst.mean ? item : worst),
+    null,
+  );
+
+  return { status: "OK", sharedCount: profiles.length, axes: aggregated, strongest, weakest };
+}

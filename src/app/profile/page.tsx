@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandBackdrop } from "@/components/brand/brand-backdrop";
-import { BrandAvatar } from "@/components/brand/brand-image";
-import { HumanScene } from "@/components/brand/human-illustration";
+import { BrandAvatar, BrandIcon } from "@/components/brand/brand-image";
 import { DeleteAccountForm } from "@/components/consent/delete-account-form";
 import { RevokeConsentForm } from "@/components/consent/revoke-consent-form";
+import { AccountShareToggle } from "@/components/instruments/account-share-toggle";
 import { NotificationSettingsForm } from "@/components/notifications/notification-settings-form";
 import { TelegramLink } from "@/components/notifications/telegram-link";
 import { SurveyBanner } from "@/components/survey/survey-banner";
@@ -15,6 +15,7 @@ import { aliasAvatar } from "@/core/team/alias-icons";
 import type { MembershipState } from "@/core/team/types";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getConsentState } from "@/server/consent/service";
+import { getAccountSharing } from "@/server/instruments/service";
 import { getNotificationSettings } from "@/server/notifications/service";
 import { getSurveyIndicator } from "@/server/survey/service";
 import { getMemberTeamView } from "@/server/team/service";
@@ -58,6 +59,7 @@ export default async function ProfilePage() {
   const team = await getMemberTeamView(user.id);
   const indicator = await getSurveyIndicator(user.id);
   const notificationSettings = await getNotificationSettings(user.id);
+  const accountSharing = await getAccountSharing(user.id);
   const statusLabel = access.allowed ? "Согласие действует" : denialLabels[access.reason];
   const statusTone = access.allowed
     ? "bg-status-green/10 text-status-green"
@@ -150,11 +152,9 @@ export default async function ProfilePage() {
           </div>
         ) : (
           <div className="mt-4 flex flex-col items-center gap-3 text-center text-base">
-            <HumanScene
-              scene="team"
-              title="Пригласи коллег и соберите команду"
-              className="h-44 w-full max-w-xs"
-            />
+            <span className="inline-flex size-20 items-center justify-center rounded-3xl bg-brand-blue/15">
+              <BrandIcon name="team" size={48} />
+            </span>
             <p className="text-brand-indigo/80">
               Ты пока не в команде. Создай свою или попроси у руководителя ссылку-приглашение.
             </p>
@@ -187,6 +187,13 @@ export default async function ProfilePage() {
           </div>
         </div>
       </section>
+
+      {accountSharing.ok ? (
+        <AccountShareToggle
+          total={accountSharing.data.total}
+          shared={accountSharing.data.shared}
+        />
+      ) : null}
 
       <VisibilityMatrix />
 

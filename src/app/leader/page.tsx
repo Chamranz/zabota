@@ -6,17 +6,28 @@ import { BrandAvatar } from "@/components/brand/brand-image";
 import { LeaderHelpSignals } from "@/components/help-signal/leader-help-signals";
 import { LeaderSteps } from "@/components/leader/leader-steps";
 import { HELP_SIGNAL_TEXTS } from "@/content/help-signal";
-import { ROLE_MAP_TEXTS } from "@/content/instruments/texts";
+import { RECOMMENDATION_CATEGORIES } from "@/content/instruments/recommendation-categories";
+import {
+  LEADER_RECOMMENDATIONS_TEXTS,
+  ROLE_MAP_TEXTS,
+  TEAM_PROFILE_TEXTS,
+  TEAM_ROLES_QUESTIONNAIRE_TEXTS,
+} from "@/content/instruments/texts";
 import { LEADER_TEXTS } from "@/content/leader";
 import { COLOR_LABELS, DIRECTION_LABELS } from "@/content/result";
 import type { LeaderHelpSignalView } from "@/core/help-signal/types";
-import type { TeamRoleMapView } from "@/core/instruments/leader-view";
+import type { TeamProfileView, TeamRoleMapView } from "@/core/instruments/leader-view";
+import { selectRecommendationCategories } from "@/core/instruments/recommendations";
 import type { TrafficColor } from "@/core/scoring/types";
 import { aliasAvatar } from "@/core/team/alias-icons";
 import { getActorContext } from "@/server/auth/actor";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getLeaderHelpSignals } from "@/server/help-signal/service";
-import { getLeaderRoleMap } from "@/server/instruments/service";
+import {
+  getLeaderRoleMap,
+  getLeaderTeamProfile,
+  getLeaderTeamRoles,
+} from "@/server/instruments/service";
 import { getLeaderDashboard } from "@/server/leader/service";
 
 export const metadata: Metadata = {
@@ -129,6 +140,167 @@ function RoleMapSection({ view }: { view: TeamRoleMapView | null }) {
   );
 }
 
+function TeamProfileSection({ view }: { view: TeamProfileView | null }) {
+  return (
+    <section
+      aria-labelledby="team-profile"
+      className="flex flex-col gap-3 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]"
+    >
+      <h2 id="team-profile" className="text-xl">
+        {TEAM_PROFILE_TEXTS.title}
+      </h2>
+      <p className="text-sm text-brand-indigo/70">{TEAM_PROFILE_TEXTS.hint}</p>
+
+      {view?.status === "OK" ? (
+        <>
+          <ul className="flex flex-col gap-3">
+            {view.axes.map((axis) => (
+              <li key={axis.axis} className="flex flex-col gap-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-base font-medium text-brand-indigo">{axis.label}</span>
+                  <span className="text-sm text-brand-indigo/60">{axis.mean}%</span>
+                </div>
+                <div
+                  className="h-2 w-full overflow-hidden rounded-full bg-brand-indigo/10"
+                  role="img"
+                  aria-label={`${axis.label}: ${axis.mean}%`}
+                >
+                  <div
+                    className="h-full rounded-full bg-brand-blue"
+                    style={{ width: `${axis.mean}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {view.strongest && view.weakest ? (
+            <p className="text-sm text-brand-indigo/70">
+              {TEAM_PROFILE_TEXTS.strongestLabel}: {view.strongest.label} ·{" "}
+              {TEAM_PROFILE_TEXTS.weakestLabel}: {view.weakest.label}
+            </p>
+          ) : null}
+
+          <p className="text-sm text-brand-indigo/60">
+            {TEAM_PROFILE_TEXTS.sharedCountLabel}: {view.sharedCount}
+          </p>
+        </>
+      ) : (
+        <p className="text-base text-brand-indigo/70">
+          {view?.status === "INSUFFICIENT_DATA"
+            ? TEAM_PROFILE_TEXTS.insufficient.replace("{required}", String(view.required))
+            : TEAM_PROFILE_TEXTS.unavailable}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function TeamRolesSection({ view }: { view: TeamRoleMapView | null }) {
+  return (
+    <section
+      aria-labelledby="team-roles-questionnaire"
+      className="flex flex-col gap-3 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]"
+    >
+      <h2 id="team-roles-questionnaire" className="text-xl">
+        {TEAM_ROLES_QUESTIONNAIRE_TEXTS.title}
+      </h2>
+      <p className="text-sm text-brand-indigo/70">{TEAM_ROLES_QUESTIONNAIRE_TEXTS.hint}</p>
+
+      {view?.status === "OK" ? (
+        <>
+          <ul className="flex flex-col gap-2">
+            {view.profiles.map((profile) => (
+              <li
+                key={profile.aliasLabel}
+                className="flex items-center justify-between gap-3 rounded-md border border-brand-indigo/10 px-4 py-3"
+              >
+                <span className="flex items-center gap-2 text-base font-medium">
+                  <BrandAvatar
+                    kind={aliasAvatar(profile.aliasLabel).kind}
+                    name={aliasAvatar(profile.aliasLabel).name}
+                    alt={profile.aliasLabel}
+                    size={44}
+                  />
+                  <span>{profile.aliasLabel}</span>
+                </span>
+                <span className="text-sm text-brand-indigo/70">
+                  {profile.topAxisLabel} · {profile.topNormalized}%
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <div className="flex flex-col gap-2">
+            <h3 className="text-base">{TEAM_ROLES_QUESTIONNAIRE_TEXTS.distributionTitle}</h3>
+            <ul className="flex flex-col gap-1">
+              {view.distribution.map((item) => (
+                <li
+                  key={item.axis}
+                  className="flex items-center justify-between text-sm text-brand-indigo/80"
+                >
+                  <span>{item.label}</span>
+                  <span>{item.count}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <p className="text-sm text-brand-indigo/60">
+            {TEAM_ROLES_QUESTIONNAIRE_TEXTS.sharedCountLabel}: {view.sharedCount}
+          </p>
+        </>
+      ) : (
+        <p className="text-base text-brand-indigo/70">
+          {view?.status === "INSUFFICIENT_DATA"
+            ? TEAM_ROLES_QUESTIONNAIRE_TEXTS.insufficient.replace(
+                "{required}",
+                String(view.required),
+              )
+            : TEAM_ROLES_QUESTIONNAIRE_TEXTS.unavailable}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function RecommendationsSection() {
+  const categories = selectRecommendationCategories(RECOMMENDATION_CATEGORIES, "LEADER");
+
+  return (
+    <section aria-labelledby="leader-recommendations" className="flex flex-col gap-4">
+      <header className="flex flex-col gap-1">
+        <p className="text-sm text-brand-indigo/60">{LEADER_RECOMMENDATIONS_TEXTS.eyebrow}</p>
+        <h2 id="leader-recommendations" className="text-2xl">
+          {LEADER_RECOMMENDATIONS_TEXTS.title}
+        </h2>
+        <p className="text-sm text-brand-indigo/70">{LEADER_RECOMMENDATIONS_TEXTS.intro}</p>
+      </header>
+
+      {categories.map((category) => (
+        <article
+          key={category.key}
+          className="flex flex-col gap-2 rounded-lg bg-brand-surface p-5 shadow-[var(--shadow-card)]"
+        >
+          <h3 className="text-lg">{category.title}</h3>
+          <p className="text-sm text-brand-indigo/70">{category.intro}</p>
+          <ul className="flex flex-col gap-3">
+            {category.practices.map((practice) => (
+              <li
+                key={practice.key}
+                className="flex flex-col gap-1 rounded-md border border-brand-indigo/10 px-4 py-3"
+              >
+                <span className="text-base font-medium text-brand-indigo">{practice.title}</span>
+                <span className="text-base text-brand-indigo/80">{practice.summary}</span>
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))}
+    </section>
+  );
+}
+
 function HelpSignalsSection({ signals }: { signals: LeaderHelpSignalView[] }) {
   return (
     <section aria-labelledby="help-signals" className="flex flex-col gap-3">
@@ -158,13 +330,18 @@ export default async function LeaderPage() {
     redirect("/profile");
   }
 
-  const [dashboard, signals, roleMapResult] = await Promise.all([
-    getLeaderDashboard(user.id),
-    getLeaderHelpSignals(user.id),
-    getLeaderRoleMap(user.id),
-  ]);
+  const [dashboard, signals, roleMapResult, teamProfileResult, teamRolesResult] =
+    await Promise.all([
+      getLeaderDashboard(user.id),
+      getLeaderHelpSignals(user.id),
+      getLeaderRoleMap(user.id),
+      getLeaderTeamProfile(user.id),
+      getLeaderTeamRoles(user.id),
+    ]);
 
   const roleMap = roleMapResult.ok ? roleMapResult.data : null;
+  const teamProfile = teamProfileResult.ok ? teamProfileResult.data : null;
+  const teamRoles = teamRolesResult.ok ? teamRolesResult.data : null;
 
   if (!dashboard) {
     return (
@@ -220,6 +397,10 @@ export default async function LeaderPage() {
       <HelpSignalsSection signals={signals} />
 
       <RoleMapSection view={roleMap} />
+
+      <TeamProfileSection view={teamProfile} />
+
+      <TeamRolesSection view={teamRoles} />
 
       <section
         aria-labelledby="team-traffic"
@@ -346,6 +527,8 @@ export default async function LeaderPage() {
           {LEADER_TEXTS.ownCta}
         </Link>
       </section>
+
+      <RecommendationsSection />
 
       <Link href="/team" className="text-base underline">
         {LEADER_TEXTS.teamCta}

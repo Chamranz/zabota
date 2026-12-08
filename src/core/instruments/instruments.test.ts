@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { findInstrument, INSTRUMENT_CATALOG, instrumentsByKind } from "./catalog";
+import {
+  findInstrument,
+  INSTRUMENT_CATALOG,
+  instrumentsByKind,
+  instrumentsForRole,
+  shareableInstruments,
+} from "./catalog";
 import { isShareable, mean, normalizePercent, selectBand } from "./rules";
 import type { InstrumentBand } from "./types";
 
@@ -32,6 +38,30 @@ describe("каталог инструментов", () => {
 
   it("тест стиля управления только для руководителя", () => {
     expect(instrumentsByKind("LEADERSHIP_STYLE").every((i) => i.leaderOnly)).toBe(true);
+  });
+
+  it("сотрудник не видит leaderOnly-методики, а руководитель видит все", () => {
+    const memberKeys = instrumentsForRole("MEMBER").map((instrument) => instrument.key);
+    const leaderKeys = instrumentsForRole("LEADER").map((instrument) => instrument.key);
+
+    expect(memberKeys).not.toContain("leadership-style");
+    expect(memberKeys).not.toContain("management-style");
+    expect(memberKeys).not.toContain("leadership-limits");
+    expect(memberKeys).toContain("big-five-ipip");
+    expect(memberKeys).toContain("team-roles");
+
+    expect(leaderKeys).toHaveLength(INSTRUMENT_CATALOG.length);
+    expect(leaderKeys).toContain("leadership-style");
+  });
+
+  it("открыть руководителю можно только SELF_OR_SHARED-методики", () => {
+    const shareable = shareableInstruments().map((instrument) => instrument.key);
+
+    expect(shareable).toContain("big-five-ipip");
+    expect(shareable).toContain("team-roles");
+    expect(shareable).not.toContain("career-anchors");
+    expect(shareable).not.toContain("wellbeing");
+    expect(shareable.every((key) => !findInstrument(key)?.leaderOnly)).toBe(true);
   });
 });
 

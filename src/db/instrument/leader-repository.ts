@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { InstrumentKind, PrismaClient } from "@prisma/client";
 import { prisma } from "@/db/prisma";
 
 /**
@@ -31,7 +31,7 @@ export interface SharedProfileRecord {
  */
 export async function findSharedProfiles(
   teamId: string,
-  kind: "BIG_FIVE",
+  kind: InstrumentKind,
   db: InstrumentLeaderDb = prisma,
 ): Promise<SharedProfileRecord[]> {
   const memberships = await db.membership.findMany({

@@ -15,3 +15,12 @@ export interface SetInstrumentShareActionState {
   ok: boolean;
   error: string | null;
 }
+
+/** Результат bulk-переключателя «открыть профиль руководителю». */
+export interface SetAccountSharingActionState {
+  ok: boolean;
+  error: string | null;
+  /** Сколько методик сейчас открыто из доступных. */
+  shared?: number;
+  total?: number;
+}

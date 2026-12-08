@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { BrandBackdrop } from "@/components/brand/brand-backdrop";
-import { HumanScene } from "@/components/brand/human-illustration";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = {
@@ -23,16 +22,9 @@ export default function LoginPage() {
         </p>
       </header>
 
-      <div className="relative grid gap-6 sm:grid-cols-2 sm:items-center">
-        <section className="animate-rise rounded-2xl bg-brand-surface p-6 shadow-[var(--shadow-card)]">
-          <LoginForm />
-        </section>
-        <HumanScene
-          scene="welcome"
-          title="Вход в «Забота.» по рабочей почте"
-          className="mx-auto hidden h-56 w-full max-w-xs sm:block"
-        />
-      </div>
+      <section className="animate-rise relative max-w-xl rounded-2xl bg-brand-surface p-6 shadow-[var(--shadow-card)]">
+        <LoginForm />
+      </section>
     </main>
   );
 }

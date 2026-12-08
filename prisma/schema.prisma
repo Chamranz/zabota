@@ -83,6 +83,11 @@ enum InstrumentKind {
   CLIMATE_JUSTICE
   CLIMATE_COHESION
   LEADERSHIP_STYLE
+  TEAM_ROLES
+  CAREER_ANCHORS
+  WELLBEING
+  BURNOUT
+  LIMITS
 }
 
 enum InstrumentVisibility {

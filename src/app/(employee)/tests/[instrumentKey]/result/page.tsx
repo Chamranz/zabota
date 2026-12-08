@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { MemberRecommendations } from "@/components/instruments/member-recommendations";
 import { ShareToggle } from "@/components/instruments/share-toggle";
 import { INSTRUMENT_TEXTS } from "@/content/instruments/texts";
 import { getCurrentUser } from "@/server/auth/current-user";
@@ -105,6 +106,8 @@ export default async function InstrumentResultPage({
           </ul>
         </section>
       ) : null}
+
+      <MemberRecommendations />
 
       {view.axes.some((axis) => axis.needsReview) ? (
         <p className="rounded-md bg-brand-lavender px-3 py-2 text-sm text-brand-indigo/70">

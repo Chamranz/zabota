@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BrandBackdrop } from "@/components/brand/brand-backdrop";
-import { HumanScene } from "@/components/brand/human-illustration";
+import { BrandIcon } from "@/components/brand/brand-image";
 import { HelpSignalForm } from "@/components/help-signal/help-signal-form";
 import { HELP_SIGNAL_TEXTS } from "@/content/help-signal";
 import { getActorContext } from "@/server/auth/actor";
@@ -50,12 +50,13 @@ export default async function HelpPage() {
         <p className="max-w-xl text-base text-brand-indigo/80">{HELP_SIGNAL_TEXTS.intro}</p>
       </header>
 
-      <section className="animate-rise rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]">
-        <HumanScene
-          scene="support"
-          title="Подсказка, как начать разговор и предложить поддержку"
-          className="mx-auto h-48 w-full max-w-sm"
-        />
+      <section className="animate-rise flex items-center gap-4 rounded-2xl bg-brand-surface p-5 shadow-[var(--shadow-card)]">
+        <span className="inline-flex size-16 shrink-0 items-center justify-center rounded-2xl bg-brand-violet/15">
+          <BrandIcon name="hand-heart" size={36} />
+        </span>
+        <p className="text-base text-brand-indigo/80">
+          Подсказка, как бережно начать разговор и предложить поддержку.
+        </p>
       </section>
 
       {signal.status !== "NONE" ? (

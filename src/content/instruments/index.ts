@@ -1,11 +1,17 @@
 import { BIG_FIVE_CONTENT } from "./big-five";
+import { BURNOUT_MBI_CONTENT } from "./burnout-mbi";
+import { CAREER_ANCHORS_CONTENT } from "./career-anchors";
 import {
   CLIMATE_BURNOUT_CONTENT,
   CLIMATE_COHESION_CONTENT,
   CLIMATE_JUSTICE_CONTENT,
 } from "./climate";
 import { LEADERSHIP_STYLE_CONTENT } from "./leadership";
+import { LIMITS_CONTENT } from "./limits";
+import { MANAGEMENT_STYLE_CONTENT } from "./management-style";
+import { TEAM_ROLES_CONTENT } from "./team-roles";
 import type { InstrumentContent } from "./types";
+import { WELLBEING_CONTENT } from "./wellbeing";
 
 export type {
   InstrumentContent,
@@ -32,6 +38,12 @@ export const INSTRUMENT_CONTENT: readonly InstrumentContent[] = [
   CLIMATE_JUSTICE_CONTENT,
   CLIMATE_COHESION_CONTENT,
   LEADERSHIP_STYLE_CONTENT,
+  TEAM_ROLES_CONTENT,
+  CAREER_ANCHORS_CONTENT,
+  WELLBEING_CONTENT,
+  BURNOUT_MBI_CONTENT,
+  MANAGEMENT_STYLE_CONTENT,
+  LIMITS_CONTENT,
 ];
 
 export function findInstrumentContent(key: string): InstrumentContent | null {

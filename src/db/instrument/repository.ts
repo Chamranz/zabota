@@ -302,3 +302,31 @@ export async function upsertShare(
     update: { sharedWithLeader },
   });
 }
+
+/** Активные методики, которые сотрудник может открыть руководителю. */
+export async function findShareableInstrumentIds(
+  db: InstrumentDb = prisma,
+): Promise<string[]> {
+  const instruments = await db.instrument.findMany({
+    where: { isActive: true, visibility: "SELF_OR_SHARED" },
+    select: { id: true },
+  });
+
+  return instruments.map((instrument) => instrument.id);
+}
+
+/**
+ * Массовое открытие/закрытие аккаунта: один статус сразу для всех методик с
+ * видимостью `SELF_OR_SHARED`. Индивидуальные переключатели остаются и могут
+ * быть переопределены позже.
+ */
+export async function setSharesForInstruments(
+  userId: string,
+  instrumentIds: readonly string[],
+  sharedWithLeader: boolean,
+  db: InstrumentDb = prisma,
+): Promise<void> {
+  for (const instrumentId of instrumentIds) {
+    await upsertShare(userId, instrumentId, sharedWithLeader, db);
+  }
+}
